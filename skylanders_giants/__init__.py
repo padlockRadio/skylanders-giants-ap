@@ -5,11 +5,12 @@ built-in client talks to the server. See docs/setup_en.md.
 """
 from typing import Any, ClassVar
 
-from BaseClasses import ItemClassification, Region, Tutorial
+from BaseClasses import ItemClassification, LocationProgressType, Region, Tutorial
 from Options import OptionError
 from rule_builder.rules import CanReachLocation, Has, HasAny, HasFromList, Rule, True_
 from worlds.AutoWorld import WebWorld, World
 
+from .data.achievements import ACHIEVEMENTS, achievement_location
 from .data.levels import ARENAS, PACKS, STORY, Chapter
 from .items import (
     CHAPTER_UNLOCKS, FIGURES, FIGURES_BY_NAME, PAINT_ONLY_BASE, FILLER, GAME, GLOBAL_UPGRADE, ITEM_GROUPS, ITEM_NAME_TO_ID,
@@ -177,6 +178,8 @@ class SkylandersGiantsWorld(World):
                 self._add(hub, name, self._story_progress(4 * (k // per_arena + 1)))
         if o.upgradesanity:
             self._create_upgrade_locations(hub)
+        if o.achievementsanity:
+            self._create_achievement_locations(hub)
 
         final = STORY[-1]
         victory = SkylandersGiantsLocation(self.player, "Kaos Defeated", None, self.multiworld.get_region(final.name, self.player))
@@ -187,6 +190,66 @@ class SkylandersGiantsWorld(World):
 
     def _story_progress(self, chapter_number: int) -> Rule:
         return CanReachLocation(f"{STORY[chapter_number - 1].name}: Complete", parent_region_name=STORY[chapter_number - 1].name)
+
+    def _reach(self, location: str, region: str) -> Rule:
+        return CanReachLocation(location, parent_region_name=region)
+
+    def _create_achievement_locations(self, hub: Region) -> None:
+        o = self.options
+        region = lambda n: self.multiworld.get_region(STORY[n - 1].name, self.player)  # noqa: E731
+        skylanders = [f.name for f in self.pool_figures if f.kind == "skylander"]
+        kaos = HasFromList(*skylanders, count=min(o.skylanders_for_kaos.value, len(skylanders)))
+        for a in ACHIEVEMENTS:
+            name = achievement_location(a)
+            if a.kind == "chapter":
+                where, rule = region(a.arg), None
+            elif a.kind == "chapter_clear":
+                where, rule = region(a.arg), self.full_clear_rule(STORY[a.arg - 1])
+            elif a.kind == "chapter_giant":
+                where, rule = region(a.arg), self.giant_rule()
+            elif a.kind == "final":
+                where, rule = region(16), kaos
+            elif a.kind == "element_any":
+                zones = STORY[a.arg - 1].zones
+                where, rule = region(a.arg), HasAny(*(f.name for f in self.pool_figures if f.element in zones))
+            elif a.kind == "elements_all":
+                rule = True_()
+                for element in STORY[a.arg - 1].zones:
+                    rule = rule & self.element_rule(element)
+                where = region(a.arg)
+            elif a.kind == "heroic":
+                where, rule = hub, self._story_progress(2)
+            elif a.kind == "arena":
+                where, rule = hub, self._story_progress(4)
+            elif a.kind == "arenas_all":
+                where, rule = hub, self._story_progress(12)
+            elif a.kind == "soul_gems":
+                where = hub
+                rule = self._reach(f"{STORY[11].name}: Soul Gem", STORY[11].name) & \
+                    self._reach(f"{STORY[13].name}: Soul Gem", STORY[13].name)
+            elif a.kind in ("treasures", "scrolls", "hats"):
+                field, label = {"treasures": ("legendary_treasures", "Legendary Treasure"),
+                                "scrolls": ("story_scrolls", "Story Scroll"), "hats": ("hats", "Hat")}[a.kind]
+                spots: list[tuple[str, str]] = []
+                for c in STORY:
+                    count = getattr(c, field)
+                    for k in range(1, count + 1):
+                        spots.append((f"{c.name}: {label} {k}" if a.kind == "hats" else f"{c.name}: {label}", c.name))
+                rule = True_()
+                for location, parent in spots[:a.arg]:
+                    rule = rule & self._reach(location, parent)
+                where = hub
+            elif a.kind == "max_level":
+                where, rule = hub, Has(LEVEL_CAP_ITEM, LEVEL_CAP_ITEMS) if o.level_cap else None
+            elif a.kind == "upgrades":
+                if o.upgradesanity:
+                    continue  # every tier of one Skylander may not all be in the pool
+                where, rule = hub, None
+            else:  # late: on the Dread-Yacht once the story is through
+                where, rule = hub, self._story_progress(16)
+            location = self._add(where, name, rule)
+            if a.hard:
+                location.progress_type = LocationProgressType.EXCLUDED
 
     def _upgrade_owners(self) -> dict[str, list[Figure]]:
         """Who buys upgrades: each character, or each figure with Progressive Variants."""

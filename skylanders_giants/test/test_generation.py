@@ -1,4 +1,7 @@
-from ..items import FIGURES
+from BaseClasses import LocationProgressType
+
+from ..data.achievements import ACHIEVEMENTS, achievement_location
+from ..items import FIGURES, PAINT_ONLY_BASE
 from . import SkylandersGiantsTestBase
 
 
@@ -18,7 +21,7 @@ class TestEverything(SkylandersGiantsTestBase):
     options = {
         "figure_pool": "all_compatible", "variants": True, "chestsanity": True, "heroicsanity": True,
         "arenasanity": True, "stonesanity": True, "starsanity": True, "upgradesanity": True,
-        "upgrade_progression": "progressive_variants", "level_cap": True,
+        "upgrade_progression": "progressive_variants", "level_cap": True, "achievementsanity": True,
     }
 
     def test_all_figures_in_pool_or_start(self) -> None:
@@ -41,3 +44,27 @@ class TestUpgradesGlobal(SkylandersGiantsTestBase):
 
 class TestNoChapterUnlocks(SkylandersGiantsTestBase):
     options = {"chapter_unlocks": False, "chestsanity": True}
+
+
+class TestAchievements(SkylandersGiantsTestBase):
+    options = {"achievementsanity": True, "chestsanity": True, "level_cap": True}
+
+    def test_all_achievements_are_checks(self) -> None:
+        names = {loc.name for loc in self.multiworld.get_locations(self.player)}
+        self.assertEqual({achievement_location(a) for a in ACHIEVEMENTS} - names, set())
+
+    def test_hard_ones_hold_no_progression(self) -> None:
+        for a in ACHIEVEMENTS:
+            if a.hard:
+                location = self.multiworld.get_location(achievement_location(a), self.player)
+                self.assertEqual(location.progress_type, LocationProgressType.EXCLUDED, a.name)
+
+
+class TestPaintOnly(SkylandersGiantsTestBase):
+    options = {"figure_pool": "all_compatible", "variants": True, "chestsanity": True, "stonesanity": True,
+               "starsanity": True, "heroicsanity": True, "arenasanity": True, "achievementsanity": True}
+
+    def test_no_paint_only_items(self) -> None:
+        names = {i.name for i in self.multiworld.itempool}
+        self.assertEqual(names & set(PAINT_ONLY_BASE), set())
+        self.assertIn("Granite Crusher", names | {f.name for f in self.world.starting_figures})

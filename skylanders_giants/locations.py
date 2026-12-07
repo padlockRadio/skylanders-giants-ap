@@ -1,5 +1,6 @@
 from BaseClasses import Location
 
+from .data.achievements import ACHIEVEMENTS, achievement_location
 from .data.levels import ARENAS, HEROIC_CHALLENGES, HUB_SKYSTONES, PACKS, STORY, Chapter
 from .items import CHARACTERS, FIGURES, GAME, upgrade_slots
 
@@ -27,6 +28,7 @@ def chapter_locations(c: Chapter) -> dict[str, list[str]]:
     }
 
 
+ACHIEVEMENT_LOCATIONS = [achievement_location(a) for a in ACHIEVEMENTS]
 HUB_SKYSTONES_LOCATIONS = [f"{HUB}: Skystones Player {k}" for k in range(1, HUB_SKYSTONES + 1)]
 HEROIC_LOCATIONS = [f"Heroic Challenge {k}" for k in range(1, HEROIC_CHALLENGES + 1)]
 ARENA_LOCATIONS = [f"{arena}: Challenge {k}" for arena, count in ARENAS for k in range(1, count + 1)]
@@ -42,6 +44,7 @@ def _all_location_names() -> list[str]:
         for kind in chapter_locations(c).values():
             names += kind
     names += HUB_SKYSTONES_LOCATIONS + HEROIC_LOCATIONS + ARENA_LOCATIONS
+    names += ACHIEVEMENT_LOCATIONS
     for ch in CHARACTERS:
         names += upgrade_locations(ch, upgrade_slots([f for f in FIGURES if f.character == ch]))
     for f in FIGURES:

@@ -132,6 +132,13 @@ class Starsanity(Toggle):
     display_name = "Starsanity"
 
 
+class Achievementsanity(Toggle):
+    """The game's 45 achievements are checks. The ones that take skill, luck or a long grind (Nightmare,
+    no-damage runs, Skystones tricks, level 15, 65,000 treasure) only ever hold filler. Upgrade Uniter is
+    left out while Upgradesanity is on."""
+    display_name = "Achievementsanity"
+
+
 class SandboxedFigures(DefaultOnToggle):
     """No figure, physical or digital, ever has data written back. Each world keeps its own copy of
     every figure, made when it is first scanned, and the game reads and writes only that copy."""
@@ -176,6 +183,7 @@ class SkylandersGiantsOptions(PerGameCommonOptions):
     arenasanity: Arenasanity
     stonesanity: Stonesanity
     starsanity: Starsanity
+    achievementsanity: Achievementsanity
     sandboxed_figures: SandboxedFigures
     sandbox_start: SandboxStart
     elemental_gates_in_logic: ElementalGatesInLogic
@@ -186,6 +194,6 @@ class SkylandersGiantsOptions(PerGameCommonOptions):
 option_groups = [
     OptionGroup("Figures", [FigurePool, Variants, StartingGiant, StartingSkylander1, StartingSkylander2]),
     OptionGroup("Progression", [ChapterUnlocks, LevelCap, Upgradesanity, UpgradeProgression]),
-    OptionGroup("Sanities", [Chestsanity, Heroicsanity, Arenasanity, Stonesanity, Starsanity]),
+    OptionGroup("Sanities", [Chestsanity, Heroicsanity, Arenasanity, Stonesanity, Starsanity, Achievementsanity]),
     OptionGroup("Figure Data", [SandboxedFigures, SandboxStart]),
 ]

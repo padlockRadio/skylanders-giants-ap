@@ -21,7 +21,8 @@ number of Legendary Treasures.
 
 Always: finishing each chapter, Soul Gems, Legendary Treasures, story scrolls, Winged Sapphires and
 hat boxes. As options: treasure chests, Skystones players, 3-star chapters, Heroic Challenges,
-Brock's Arena challenges and every upgrade bought from Persephone.
+Brock's Arena challenges, every upgrade bought from Persephone, and the game's 45 achievements (the
+ones that take skill, luck or a long grind only ever hold filler).
 
 ## Which items can be in other worlds?
 
