@@ -20,3 +20,7 @@ of [GiantsRecomp](https://github.com/padlockRadio/GiantsRecomp), the native Wind
 The figure catalog and the Alchemy file formats come from
 [tsapZ/skylanders-portal](https://github.com/tsapZ/skylanders-portal) (MIT). Skylanders is a trademark
 of its owners; this project is unofficial and ships no game data.
+
+## License
+
+MIT, see [LICENSE](LICENSE). Skylanders is a trademark of Activision; no game data is included.
