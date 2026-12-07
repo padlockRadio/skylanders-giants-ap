@@ -1,7 +1,8 @@
 """Skylanders Giants for Archipelago.
 
-The game runs through a fork of GiantsRecomp (the native Windows port of the Xbox 360 version), whose
-built-in client talks to the server. See docs/setup_en.md.
+The game runs through a fork of GiantsRecomp (the native Windows port of the Xbox 360 version). The
+Skylanders Giants Client (client.py, in the Archipelago Launcher) connects it to the server through
+files in the game's Archipelago folder. See docs/setup_en.md.
 """
 from typing import Any, ClassVar
 
@@ -9,6 +10,7 @@ from BaseClasses import ItemClassification, LocationProgressType, Region, Tutori
 from Options import OptionError
 from rule_builder.rules import CanReachLocation, Has, HasAny, HasFromList, Rule, True_
 from worlds.AutoWorld import WebWorld, World
+from worlds.LauncherComponents import Component, Type, components, launch as launch_component
 
 from .data.achievements import ACHIEVEMENTS, achievement_location
 from .data.levels import ARENAS, PACKS, STORY, Chapter
@@ -24,6 +26,14 @@ from .locations import (
 from .options import GIANTS, SkylandersGiantsOptions, option_groups
 
 VICTORY = "Victory"
+
+
+def launch_client(*args: str) -> None:
+    from .client import launch
+    launch_component(launch, name="SkylandersGiantsClient", args=args)
+
+
+components.append(Component("Skylanders Giants Client", func=launch_client, component_type=Type.CLIENT))
 
 
 class SkylandersGiantsWeb(WebWorld):
@@ -327,11 +337,11 @@ class SkylandersGiantsWorld(World):
 
     def fill_slot_data(self) -> dict[str, Any]:
         return {
-            "world_version": "0.0.2",
+            "world_version": "0.0.3",
             "starting_figures": [f.name for f in self.starting_figures],
             # Paint-only variants are no items: the game counts each as its base figure.
             "paint_only_base": PAINT_ONLY_BASE,
-            "figure_pool": [f.name for f in self.pool_figures],
+            "pool_figures": [f.name for f in self.pool_figures],
             **self.options.as_dict(
                 "goal", "legendary_treasures_needed", "figure_pool", "variants", "chapter_unlocks", "level_cap",
                 "upgradesanity", "upgrade_progression", "chestsanity", "heroicsanity", "arenasanity", "stonesanity",

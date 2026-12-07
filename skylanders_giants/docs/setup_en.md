@@ -1,12 +1,13 @@
 # Skylanders Giants Setup Guide
 
-Version 0.0.2 contains the APWorld only: seeds generate, but the game-side client is not finished
-yet, so a seed can't be played.
+Version 0.0.3 adds the Skylanders Giants Client and the game's side of the link. It is a test
+version: what the game reports as checks is still being confirmed in play (see "What counts" below).
 
 ## Requirements
 
 - Your own Skylanders Giants Xbox 360 disc (North American release; the port checks `default.xex`).
-- [GiantsRecomp with Archipelago support](https://github.com/padlockRadio/GiantsRecomp) (coming).
+- [GiantsRecomp with Archipelago support](https://github.com/padlockRadio/GiantsRecomp) (branch
+  `archipelago`), built as its README describes.
 - [Archipelago](https://github.com/ArchipelagoMW/Archipelago/releases) 0.6.9 or newer.
 
 ## Generating a seed
@@ -14,3 +15,30 @@ yet, so a seed can't be played.
 1. Put `skylanders_giants.apworld` into Archipelago's `custom_worlds` folder.
 2. Create your options file from the Options Creator in the Archipelago Launcher.
 3. Generate as usual.
+
+## Playing
+
+1. In GiantsRecomp's settings file (`giantsrecomp.toml`), under `[Archipelago]`, set
+   `archipelago = true`.
+2. Open the Archipelago Launcher and start **Skylanders Giants Client**. Connect to the room with
+   your slot name, as with any client.
+3. Start the game. Keep the client open while you play.
+
+The client and the game share the folder `Documents\Skylanders\Giants\Archipelago`. Each slot gets
+its own folder there (`<seed>_<slot>`), so two seeds never mix their checks. The `/folder` command
+in the client shows where it is.
+
+- Checks the game finds are sent as soon as the client sees them. A check found while the client is
+  closed is sent the next time it connects.
+- Items received pop up at the top of the screen, like the game's hint banners. So do the items
+  your checks send to other players.
+- A figure is locked in the portal menu until its item arrives. Your starting Giant and two
+  Skylanders arrive when you first connect. Figures the seed's figure pool leaves out stay locked.
+- The goal is sent by itself: when you finish the last chapter (Kaos), or when you have the
+  Legendary Treasures the seed asks for.
+
+## What counts so far
+
+Confirmed in play: finishing a chapter, its Soul Gem, its Legendary Treasure, and achievements
+(Achievementsanity). Hats, chests, Story Scrolls and Winged Sapphires are recorded but not yet
+confirmed. Dares (stars), Skystones, the level cap and upgrades are not recorded yet.

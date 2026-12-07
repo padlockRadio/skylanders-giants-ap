@@ -1,0 +1,23 @@
+# How the client and the game talk
+
+The Skylanders Giants Client (`client.py`) connects to the Archipelago server. GiantsRecomp has no
+network code for it: the two share plain text files in `Documents\Skylanders\Giants\Archipelago`.
+Every field is separated by a tab; every line ends with `\n`. The client writes each of its files
+whole to a `.tmp` file and renames it over the old one, so the game never reads half a file.
+
+| File | Written by | Lines |
+|---|---|---|
+| `session.txt` | client | `key<TAB>value`: `connected` (1/0), `game`, `seed`, `slot`, `player`, `folder`, and every slot_data entry as `slot_data.<key>` (lists joined with `;`, dicts as `key=value;...`) |
+| `<folder>/checks.txt` | game | `location id<TAB>location name`, appended once per check |
+| `<folder>/items.txt` | client | every item received: `index, item id, item name, sender, sender's location, flags` |
+| `<folder>/scouts.txt` | client | each of this slot's locations: `location id, item name, receiving player, flags` |
+| `<folder>/messages.txt` | client | appended: `sent<TAB>item<TAB>player<TAB>flags` when one of this slot's checks sent an item to someone else |
+| `<folder>/shown.txt` | game | `items<TAB>n` and `messages<TAB>bytes`: how much was shown already, so a restart doesn't repeat pop-ups |
+
+`<folder>` is `<seed>_<slot>`, given in `session.txt`. The game keeps using the last slot the client
+connected, also while the client is closed. Items whose sender is `Archipelago` with no location
+(the starting figures) don't pop up.
+
+The client sends a location only if the server knows it for this slot, and sends the goal when
+the last chapter's `Complete` location is checked (goal Kaos) or enough Legendary Treasure items
+arrived (goal Legendary Treasures).

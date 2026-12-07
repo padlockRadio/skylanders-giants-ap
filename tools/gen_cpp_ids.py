@@ -53,6 +53,13 @@ def main():
     lines += ["};", "", "struct Achievement {", "  uint32_t id;  // the game's (XGIUserWriteAchievements)",
               "  const char* name;", "};", "", "inline constexpr Achievement kAchievements[] = {"]
     lines += [f"    {{{a.id}, {cstr(a.name)}}}," for a in ACHIEVEMENTS]
+    lines += ["};", "", "struct Figure {", "  uint16_t toy;  // the figure's toy id and variant, as the portal reads them",
+              "  uint16_t variant;", "  bool base;  // the plain release of its character in its game",
+              "  const char* item;  // the AP item that frees it (a paint-only variant: its base figure's)", "};", "",
+              "inline constexpr Figure kFigures[] = {"]
+    for f in items.ALL_FIGURES:
+        item = items.PAINT_ONLY_BASE.get(f.name, f.name)
+        lines.append(f"    {{{f.toy}, 0x{f.variant:04X}, {'true' if f.base else 'false'}, {cstr(item)}}},")
     lines += ["};", "", "}  // namespace giantsrecomp::ap", ""]
     out.write_text("\n".join(lines), encoding="utf-8")
     print(out, len(locations.LOCATION_NAME_TO_ID), "locations", len(items.ITEM_NAME_TO_ID), "items")
