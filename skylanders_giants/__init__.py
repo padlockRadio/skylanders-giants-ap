@@ -12,7 +12,7 @@ from worlds.AutoWorld import WebWorld, World
 
 from .data.levels import ARENAS, PACKS, STORY, Chapter
 from .items import (
-    CHAPTER_UNLOCKS, FIGURES, FIGURES_BY_NAME, FILLER, GAME, GLOBAL_UPGRADE, ITEM_GROUPS, ITEM_NAME_TO_ID,
+    CHAPTER_UNLOCKS, FIGURES, FIGURES_BY_NAME, PAINT_ONLY_BASE, FILLER, GAME, GLOBAL_UPGRADE, ITEM_GROUPS, ITEM_NAME_TO_ID,
     LEVEL_CAP_ITEM, LEVEL_CAP_ITEMS, LEVEL_CAP_START, LEVEL_CAP_STEP, MAX_TIERS, Figure, SkylandersGiantsItem,
     classification, hat_item, legendary_treasure_item, upgrade_item, upgrade_slots,
 )
@@ -264,8 +264,10 @@ class SkylandersGiantsWorld(World):
 
     def fill_slot_data(self) -> dict[str, Any]:
         return {
-            "world_version": "0.0.1",
+            "world_version": "0.0.2",
             "starting_figures": [f.name for f in self.starting_figures],
+            # Paint-only variants are no items: the game counts each as its base figure.
+            "paint_only_base": PAINT_ONLY_BASE,
             "figure_pool": [f.name for f in self.pool_figures],
             **self.options.as_dict(
                 "goal", "legendary_treasures_needed", "figure_pool", "variants", "chapter_unlocks", "level_cap",

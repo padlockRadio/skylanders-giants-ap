@@ -42,7 +42,9 @@ class FigurePool(Choice):
 
 
 class Variants(Toggle):
-    """Add variants (LightCore, Legendary, alternate paints, chase figures) as their own items.
+    """Add variants that look or play differently in the game (LightCore, Legendary, alternate models)
+    as their own items. Paint-only variants (metallic, flocked, glow-in-the-dark and other chase paints)
+    look like their base figure in the game, so they are never items: scanning one counts as its base.
     A variant and its base form are separate items: unlocking one never unlocks the other."""
     display_name = "Variants"
 

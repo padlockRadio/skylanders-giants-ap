@@ -1,6 +1,6 @@
 # Skylanders Giants Setup Guide
 
-Version 0.0.1 contains the APWorld only: seeds generate, but the game-side client is not finished
+Version 0.0.2 contains the APWorld only: seeds generate, but the game-side client is not finished
 yet, so a seed can't be played.
 
 ## Requirements

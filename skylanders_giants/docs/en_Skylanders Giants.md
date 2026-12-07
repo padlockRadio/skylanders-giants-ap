@@ -7,6 +7,11 @@ sidekicks. You start with one Giant and two Skylanders. Chapters 2-16 are items 
 you go where the multiworld lets you. A figure placed on the portal before it's received isn't passed
 to the game.
 
+With the Variants option, variants that look or play differently in the game (LightCore, Legendary,
+alternate models such as Granite Crusher) are items of their own, separate from their base form.
+Paint-only variants (metallic, flocked, glow-in-the-dark and other chase paints) look like their base
+figure in the game, so they are never items: scanning one counts as its base figure.
+
 ## What is the goal?
 
 Beat Kaos in Chapter 16, Bringing Order to Chaos!, with enough Skylanders found, or collect a set
@@ -25,7 +30,7 @@ and gold or XP as filler.
 
 ## How does logic work?
 
-Elemental zones need a Skylander of that element, Feats of Strength need a Giant. In 0.0.1 every
+Elemental zones need a Skylander of that element, Feats of Strength need a Giant. In 0.0.2 every
 pickup beyond a chapter's main path conservatively needs all of that chapter's elemental zones and a
 Giant, until each pickup's area is mapped.
 

@@ -34,8 +34,17 @@ class Figure:
 
     @property
     def is_variant(self) -> bool:
-        # LightCores, Legendary and paint variants, chase figures, and the golden cannon.
+        # LightCores, Legendary and alternate-model variants, and the golden cannon.
         return self.kind == "skylander" and not self.base or self.name.startswith("Golden ")
+
+    @property
+    def paint_only(self) -> bool:
+        """A variant that differs only as a figure (metallic, flocked, glow-in-the-dark, stone, pearl,
+        sparkle, bronze and other chase paints): the game shows the base model with the base abilities,
+        so it is no item of its own and counts as its base figure. The deco (the variant's low byte)
+        tells: 0 base, 2 and 3 an alternate model or Legendary (an archive of its own on the disc), 6
+        LightCore (its portal blast); the rest are paints."""
+        return self.kind == "skylander" and not self.base and self.variant & 0xFF not in (0, 2, 3, 6)
 
     @property
     def giants_era(self) -> bool:
@@ -48,7 +57,16 @@ def _load_figures() -> tuple[Figure, ...]:
     return tuple(Figure(**{k: v for k, v in f.items()}) for f in raw)
 
 
-FIGURES = _load_figures()
+ALL_FIGURES = _load_figures()
+# The figures that are items: every figure but the paint-only variants (Figure.paint_only).
+FIGURES = tuple(f for f in ALL_FIGURES if not f.paint_only)
+# Each paint-only variant's base figure (same character, the base or Series 2 release of its game),
+# for the game side: scanning one counts as its base figure.
+PAINT_ONLY_BASE = {
+    f.name: next(b.name for b in ALL_FIGURES
+                 if b.base and b.character == f.character and b.kind == "skylander" and b.game == f.game)
+    for f in ALL_FIGURES if f.paint_only
+}
 FIGURES_BY_NAME = {f.name: f for f in FIGURES}
 CHARACTERS = sorted({f.character for f in FIGURES if f.character})
 

@@ -3,7 +3,7 @@
 An [Archipelago](https://archipelago.gg) world for Skylanders Giants (Xbox 360), played through a fork
 of [GiantsRecomp](https://github.com/padlockRadio/GiantsRecomp), the native Windows port.
 
-**Version 0.0.1:** the APWorld generates seeds. The in-game client is in progress.
+**Version 0.0.2:** the APWorld generates seeds. The in-game client is in progress.
 
 - `skylanders_giants/`: the world (copy or symlink into Archipelago's `worlds/`, or zip as `.apworld`)
 - `tools/gen_figures.py`: builds `data/figures.json` from skylanders-portal's figure catalog
