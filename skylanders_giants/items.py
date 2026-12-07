@@ -1,0 +1,132 @@
+import json
+from dataclasses import dataclass
+from importlib import resources
+
+from BaseClasses import Item, ItemClassification
+
+from .data.levels import PACKS, STORY
+
+GAME = "Skylanders Giants"
+BASE_ID = 2_208_000_000
+
+
+class SkylandersGiantsItem(Item):
+    game = GAME
+
+
+@dataclass(frozen=True)
+class Figure:
+    name: str
+    toy: int
+    variant: int
+    game: str  # "Spyro's Adventure" or "Giants"
+    category: str
+    kind: str  # skylander, magic_item, adventure_pack, sidekick
+    character: str | None = None
+    element: str | None = None
+    giant: bool = False
+    series2: bool = False
+    base: bool = False
+
+    @property
+    def giants_release(self) -> bool:
+        return self.game == "Giants"
+
+    @property
+    def is_variant(self) -> bool:
+        # LightCores, Legendary and paint variants, chase figures, and the golden cannon.
+        return self.kind == "skylander" and not self.base or self.name.startswith("Golden ")
+
+    @property
+    def giants_era(self) -> bool:
+        """A character new in Giants: its Soul Gem is in a Giants chapter."""
+        return self.giants_release and not self.series2 and self.toy >= 100
+
+
+def _load_figures() -> tuple[Figure, ...]:
+    raw = json.loads(resources.files(__package__).joinpath("data/figures.json").read_text(encoding="utf-8"))
+    return tuple(Figure(**{k: v for k, v in f.items()}) for f in raw)
+
+
+FIGURES = _load_figures()
+FIGURES_BY_NAME = {f.name: f for f in FIGURES}
+CHARACTERS = sorted({f.character for f in FIGURES if f.character})
+
+CHAPTER_UNLOCKS = [f"Chapter Unlock: {c.name}" for c in STORY[1:]]
+LEVEL_CAP_ITEM = "Level Cap Increase"
+LEVEL_CAP_START, LEVEL_CAP_STEP, LEVEL_CAP_MAX = 5, 2, 15
+LEVEL_CAP_ITEMS = (LEVEL_CAP_MAX - LEVEL_CAP_START) // LEVEL_CAP_STEP
+GLOBAL_UPGRADE = "Progressive Upgrade"
+
+
+def upgrade_slots(figures: list[Figure]) -> list[str]:
+    """The upgrades a character (all its figures) or one figure can buy in Giants, in tier order:
+    Upgrade 1-4 basic, 5-7 the chosen path, the Soul Gem upgrade for Giants-era characters (their
+    gems lie in Giants' chapters), and Wow Pow for Series 2 figures."""
+    slots = [f"Upgrade {k}" for k in range(1, 8)]
+    if any(f.giants_era for f in figures):
+        slots.append("Soul Gem Upgrade")
+    if any(f.series2 for f in figures):
+        slots.append("Wow Pow")
+    return slots
+
+
+MAX_TIERS = 9
+FILLER = ("Gold (100)", "Gold (250)", "Gold (500)", "XP (500)")
+
+
+def legendary_treasure_item(chapter_name: str) -> str:
+    return f"Legendary Treasure ({chapter_name})"
+
+
+def hat_item(chapter_name: str, k: int) -> str:
+    return f"Hat ({chapter_name} #{k})"
+
+
+def upgrade_item(owner: str) -> str:
+    return f"Progressive Upgrade: {owner}"
+
+
+def _all_item_names() -> list[str]:
+    names = [f.name for f in FIGURES]
+    names += CHAPTER_UNLOCKS + [LEVEL_CAP_ITEM, GLOBAL_UPGRADE]
+    for c in STORY + PACKS:
+        names += [legendary_treasure_item(c.name)] * bool(c.legendary_treasures)
+        names += [hat_item(c.name, k) for k in range(1, c.hats + 1)]
+    names += [upgrade_item(ch) for ch in CHARACTERS]
+    names += [upgrade_item(f.name) for f in FIGURES if f.kind == "skylander" and upgrade_item(f.name) not in names]
+    names += list(FILLER)
+    return names
+
+
+ITEM_NAME_TO_ID = {name: BASE_ID + i for i, name in enumerate(_all_item_names())}
+
+ITEM_GROUPS = {
+    "Skylanders": {f.name for f in FIGURES if f.kind == "skylander"},
+    "Giants": {f.name for f in FIGURES if f.giant},
+    "Magic Items": {f.name for f in FIGURES if f.kind == "magic_item"},
+    "Adventure Packs": {f.name for f in FIGURES if f.kind == "adventure_pack"},
+    "Sidekicks": {f.name for f in FIGURES if f.kind == "sidekick"},
+    "Chapter Unlocks": set(CHAPTER_UNLOCKS),
+    "Legendary Treasures": {n for n in ITEM_NAME_TO_ID if n.startswith("Legendary Treasure (")},
+    "Hats": {n for n in ITEM_NAME_TO_ID if n.startswith("Hat (")},
+}
+for _element in ("Air", "Earth", "Fire", "Water", "Magic", "Tech", "Life", "Undead"):
+    ITEM_GROUPS[f"{_element} Skylanders"] = {f.name for f in FIGURES if f.element == _element}
+
+
+def classification(name: str, legendary_goal: bool) -> ItemClassification:
+    figure = FIGURES_BY_NAME.get(name)
+    if figure:
+        if figure.kind == "skylander":
+            return ItemClassification.progression
+        if figure.kind == "adventure_pack":
+            return ItemClassification.progression
+        return ItemClassification.useful
+    if name in CHAPTER_UNLOCKS or name == LEVEL_CAP_ITEM:
+        return ItemClassification.progression
+    if name.startswith("Legendary Treasure ("):
+        return ItemClassification.progression if legendary_goal else ItemClassification.useful
+    if name.startswith(("Hat (", "Progressive Upgrade")):
+        return ItemClassification.useful
+    return ItemClassification.filler

@@ -1,0 +1,22 @@
+# Skylanders Giants for Archipelago
+
+An [Archipelago](https://archipelago.gg) world for Skylanders Giants (Xbox 360), played through a fork
+of [GiantsRecomp](https://github.com/padlockRadio/GiantsRecomp), the native Windows port.
+
+**Version 0.0.1:** the APWorld generates seeds. The in-game client is in progress.
+
+- `skylanders_giants/`: the world (copy or symlink into Archipelago's `worlds/`, or zip as `.apworld`)
+- `tools/gen_figures.py`: builds `data/figures.json` from skylanders-portal's figure catalog
+- `tools/disc/`: read-only scans of your own disc that produced the check counts
+
+## Development
+
+    git clone https://github.com/ArchipelagoMW/Archipelago
+    ln -s "$PWD/skylanders_giants" Archipelago/worlds/skylanders_giants
+    cd Archipelago && python -m pytest worlds/skylanders_giants
+
+## Credits
+
+The figure catalog and the Alchemy file formats come from
+[tsapZ/skylanders-portal](https://github.com/tsapZ/skylanders-portal) (MIT). Skylanders is a trademark
+of its owners; this project is unofficial and ships no game data.

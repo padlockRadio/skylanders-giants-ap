@@ -1,0 +1,53 @@
+from BaseClasses import Location
+
+from .data.levels import ARENAS, HEROIC_CHALLENGES, HUB_SKYSTONES, PACKS, STORY, Chapter
+from .items import CHARACTERS, FIGURES, GAME, upgrade_slots
+
+BASE_ID = 2_208_100_000
+HUB = "Dread-Yacht"
+
+
+class SkylandersGiantsLocation(Location):
+    game = GAME
+
+
+def chapter_locations(c: Chapter) -> dict[str, list[str]]:
+    """Locations of one chapter by kind, so options can switch kinds on and off."""
+    n = c.name
+    return {
+        "complete": [f"{n}: Complete"],
+        "soul_gem": [f"{n}: Soul Gem"] if c.soul_gem else [],
+        "legendary_treasure": [f"{n}: Legendary Treasure"] if c.legendary_treasures else [],
+        "story_scroll": [f"{n}: Story Scroll"] if c.story_scrolls else [],
+        "winged_sapphire": [f"{n}: Winged Sapphire"] if c.winged_sapphires else [],
+        "hat": [f"{n}: Hat {k}" for k in range(1, c.hats + 1)],
+        "chest": [f"{n}: Chest {k}" for k in range(1, c.chests + 1)],
+        "skystones": [f"{n}: Skystones Player {k}" for k in range(1, c.skystones + 1)],
+        "stars": [f"{n}: 3 Stars"] if c.number else [],
+    }
+
+
+HUB_SKYSTONES_LOCATIONS = [f"{HUB}: Skystones Player {k}" for k in range(1, HUB_SKYSTONES + 1)]
+HEROIC_LOCATIONS = [f"Heroic Challenge {k}" for k in range(1, HEROIC_CHALLENGES + 1)]
+ARENA_LOCATIONS = [f"{arena}: Challenge {k}" for arena, count in ARENAS for k in range(1, count + 1)]
+
+
+def upgrade_locations(owner: str, slots: list[str]) -> list[str]:
+    return [f"{owner}: {slot}" for slot in slots]
+
+
+def _all_location_names() -> list[str]:
+    names: list[str] = []
+    for c in STORY + PACKS:
+        for kind in chapter_locations(c).values():
+            names += kind
+    names += HUB_SKYSTONES_LOCATIONS + HEROIC_LOCATIONS + ARENA_LOCATIONS
+    for ch in CHARACTERS:
+        names += upgrade_locations(ch, upgrade_slots([f for f in FIGURES if f.character == ch]))
+    for f in FIGURES:
+        if f.kind == "skylander":
+            names += upgrade_locations(f.name, upgrade_slots([f]))
+    return list(dict.fromkeys(names))
+
+
+LOCATION_NAME_TO_ID = {name: BASE_ID + i for i, name in enumerate(_all_location_names())}
