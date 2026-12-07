@@ -21,6 +21,7 @@ def main():
     sys.modules["worlds"] = pkg
     from worlds.skylanders_giants import items, locations  # noqa: E402
     from worlds.skylanders_giants.data.levels import STORY, PACKS  # noqa: E402
+    from worlds.skylanders_giants.data.achievements import ACHIEVEMENTS  # noqa: E402
     import json
     version = json.loads((Path(locations.__file__).parent / "archipelago.json").read_text())["world_version"]
     lines = [
@@ -49,6 +50,9 @@ def main():
               "  const char* level;  // the level file, as dev/where.h names it", "};", "",
               "inline constexpr Chapter kChapters[] = {"]
     lines += [f"    {{{c.number}, {cstr(c.name)}, {cstr(c.level)}}}," for c in STORY + PACKS]
+    lines += ["};", "", "struct Achievement {", "  uint32_t id;  // the game's (XGIUserWriteAchievements)",
+              "  const char* name;", "};", "", "inline constexpr Achievement kAchievements[] = {"]
+    lines += [f"    {{{a.id}, {cstr(a.name)}}}," for a in ACHIEVEMENTS]
     lines += ["};", "", "}  // namespace giantsrecomp::ap", ""]
     out.write_text("\n".join(lines), encoding="utf-8")
     print(out, len(locations.LOCATION_NAME_TO_ID), "locations", len(items.ITEM_NAME_TO_ID), "items")
