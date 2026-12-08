@@ -98,12 +98,10 @@ class Upgradesanity(Toggle):
 class UpgradeProgression(Choice):
     """What one chain of upgrade tiers covers (with Upgradesanity on).
     Progressive Upgrades: every figure at once.
-    Progressive Characters: one character, including all its variants.
-    Progressive Variants: one figure; each variant has its own chain."""
+    Progressive Characters: one character, including all its variants."""
     display_name = "Upgrade Progression"
     option_progressive_upgrades = 0
     option_progressive_characters = 1
-    option_progressive_variants = 2
     default = 1
 
 

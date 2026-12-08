@@ -21,7 +21,7 @@ class TestEverything(SkylandersGiantsTestBase):
     options = {
         "figure_pool": "all_compatible", "variants": True, "chestsanity": True, "heroicsanity": True,
         "arenasanity": True, "stonesanity": True, "upgradesanity": True,
-        "upgrade_progression": "progressive_variants", "level_cap": True, "achievementsanity": True,
+        "upgrade_progression": "progressive_characters", "level_cap": True, "achievementsanity": True,
     }
 
     def test_all_figures_in_pool_or_start(self) -> None:

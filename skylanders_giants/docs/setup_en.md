@@ -1,6 +1,6 @@
 # Skylanders Giants Setup Guide
 
-Version 0.0.5 has the Skylanders Giants Client and the game's side of the link. It is a test
+Version 0.0.6 has the Skylanders Giants Client and the game's side of the link. It is a test
 version: what the game reports as checks is still being confirmed in play (see "What counts" below).
 
 ## Requirements

@@ -260,10 +260,8 @@ class SkylandersGiantsWorld(World):
                 location.progress_type = LocationProgressType.EXCLUDED
 
     def _upgrade_owners(self) -> dict[str, list[Figure]]:
-        """Who buys upgrades: each character, or each figure with Progressive Variants."""
+        """Who buys upgrades: each character, all its variants together."""
         skylanders = [f for f in self.pool_figures if f.kind == "skylander"]
-        if self.options.upgrade_progression == self.options.upgrade_progression.option_progressive_variants:
-            return {f.name: [f] for f in skylanders}
         owners: dict[str, list[Figure]] = {}
         for f in skylanders:
             owners.setdefault(f.character, []).append(f)
@@ -339,7 +337,7 @@ class SkylandersGiantsWorld(World):
 
     def fill_slot_data(self) -> dict[str, Any]:
         return {
-            "world_version": "0.0.5",
+            "world_version": "0.0.6",
             "starting_figures": [f.name for f in self.starting_figures],
             # Paint-only variants are no items: the game counts each as its base figure.
             "paint_only_base": PAINT_ONLY_BASE,
