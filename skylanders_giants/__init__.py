@@ -96,7 +96,11 @@ class SkylandersGiantsWorld(World):
             value = option.value if isinstance(option.value, str) else ""
             if not value or value.lower() in ("any", "random"):
                 left = [f for f in candidates if f not in self.starting_figures]
-                figure = self.random.choice(left)
+                # Chapter 1's elemental zones first, so its pickups are open from the start: without
+                # them the first sphere is a handful of locations and fill can fail.
+                covered = {f.element for f in self.starting_figures}
+                needed = [f for f in left if f.element in STORY[0].zones and f.element not in covered]
+                figure = self.random.choice(needed or left)
             else:
                 figure = self._named_figure(option, value, [f for f in self.pool_figures
                                                             if f.kind == "skylander" and f.giants_release])
@@ -130,14 +134,11 @@ class SkylandersGiantsWorld(World):
 
     def full_clear_rule(self, c: Chapter) -> Rule:
         """Until each pickup's area is mapped, every pickup beyond the main path conservatively needs
-        every elemental zone of its chapter and a Giant (Feats of Strength)."""
+        every elemental zone of its chapter and a Giant (Feats of Strength). Always in logic."""
         rule: Rule = True_()
-        if self.options.elemental_gates_in_logic:
-            for element in c.zones:
-                rule = rule & self.element_rule(element)
-        if self.options.feats_of_strength_in_logic:
-            rule = rule & self.giant_rule()
-        return rule
+        for element in c.zones:
+            rule = rule & self.element_rule(element)
+        return rule & self.giant_rule()
 
     def _add(self, region: Region, name: str, rule: Rule | None = None) -> SkylandersGiantsLocation:
         location = SkylandersGiantsLocation(self.player, name, LOCATION_NAME_TO_ID[name], region)
@@ -161,7 +162,7 @@ class SkylandersGiantsWorld(World):
             clear = self.full_clear_rule(c)
             for name in kinds["complete"]:
                 self._add(region, name)
-            for kind in ("soul_gem", "legendary_treasure", "story_scroll", "winged_sapphire", "hat"):
+            for kind in ("soul_gem", "legendary_treasure", "story_scroll", "winged_sapphire", "luck_o_tron", "hat"):
                 for name in kinds[kind]:
                     self._add(region, name, clear)
             if o.chestsanity:
@@ -170,9 +171,6 @@ class SkylandersGiantsWorld(World):
             if o.stonesanity:
                 for name in kinds["skystones"]:
                     self._add(region, name)
-            if o.starsanity:
-                for name in kinds["stars"]:
-                    self._add(region, name, clear)
 
         if o.stonesanity:
             for name in HUB_SKYSTONES_LOCATIONS:
@@ -297,6 +295,10 @@ class SkylandersGiantsWorld(World):
         o = self.options
         for f in self.starting_figures:
             self.multiworld.push_precollected(self.create_item(f.name))
+        # The second chapter's unlock in the first sphere: the first is a single chapter, and fill
+        # could run out of room before anything opened (about 1 seed in 20).
+        if o.chapter_unlocks:
+            self.multiworld.local_early_items[self.player][CHAPTER_UNLOCKS[0]] = 1
 
         required = [f.name for f in self.pool_figures if f not in self.starting_figures]
         if o.chapter_unlocks:
@@ -319,7 +321,7 @@ class SkylandersGiantsWorld(World):
         if len(required) > open_slots:
             raise OptionError(
                 f"{self.player_name}: {len(required)} required items but only {open_slots} locations. "
-                f"Turn on more sanities (chests, Skystones, stars, heroic, arena, upgrades) or a smaller figure pool.")
+                f"Turn on more sanities (chests, Skystones, heroic, arena, upgrades) or a smaller figure pool.")
         room = open_slots - len(required)
         if len(optional) > room:
             # Upgrades first, then hats and treasures: drop from the end, keep the start of each chain.
@@ -337,7 +339,7 @@ class SkylandersGiantsWorld(World):
 
     def fill_slot_data(self) -> dict[str, Any]:
         return {
-            "world_version": "0.0.3",
+            "world_version": "0.0.4",
             "starting_figures": [f.name for f in self.starting_figures],
             # Paint-only variants are no items: the game counts each as its base figure.
             "paint_only_base": PAINT_ONLY_BASE,
@@ -345,6 +347,6 @@ class SkylandersGiantsWorld(World):
             **self.options.as_dict(
                 "goal", "legendary_treasures_needed", "figure_pool", "variants", "chapter_unlocks", "level_cap",
                 "upgradesanity", "upgrade_progression", "chestsanity", "heroicsanity", "arenasanity", "stonesanity",
-                "starsanity", "sandboxed_figures", "sandbox_start", "death_link",
+                "sandboxed_figures", "sandbox_start", "death_link",
             ),
         }

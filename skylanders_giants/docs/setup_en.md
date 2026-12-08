@@ -1,6 +1,6 @@
 # Skylanders Giants Setup Guide
 
-Version 0.0.3 adds the Skylanders Giants Client and the game's side of the link. It is a test
+Version 0.0.4 has the Skylanders Giants Client and the game's side of the link. It is a test
 version: what the game reports as checks is still being confirmed in play (see "What counts" below).
 
 ## Requirements
@@ -39,6 +39,7 @@ in the client shows where it is.
 
 ## What counts so far
 
-Confirmed in play: finishing a chapter, its Soul Gem, its Legendary Treasure, and achievements
-(Achievementsanity). Hats, chests, Story Scrolls and Winged Sapphires are recorded but not yet
-confirmed. Dares (stars), Skystones, the level cap and upgrades are not recorded yet.
+Confirmed in play: finishing a chapter, its Soul Gem, Legendary Treasure, Story Scroll, Winged
+Sapphire and hats, and achievements (Achievementsanity). Chests and Luck-O-Tron wheels (one per
+story chapter) are recorded but not yet confirmed. Skystones, the level cap and upgrades are not
+recorded yet. Elemental gates and Feats of Strength are always in logic.

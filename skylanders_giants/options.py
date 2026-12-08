@@ -127,11 +127,6 @@ class Stonesanity(Toggle):
     display_name = "Stonesanity"
 
 
-class Starsanity(Toggle):
-    """Finishing a chapter with all 3 stars is a check."""
-    display_name = "Starsanity"
-
-
 class Achievementsanity(Toggle):
     """The game's 45 achievements are checks. The ones that take skill, luck or a long grind (Nightmare,
     no-damage runs, Skystones tricks, level 15, 65,000 treasure) only ever hold filler. Upgrade Uniter is
@@ -154,16 +149,6 @@ class SandboxStart(Choice):
     default = 0
 
 
-class ElementalGatesInLogic(DefaultOnToggle):
-    """Elemental zones need a Skylander of that element in logic."""
-    display_name = "Elemental Gates in Logic"
-
-
-class FeatsOfStrengthInLogic(DefaultOnToggle):
-    """Feats of Strength need a Giant in logic."""
-    display_name = "Feats of Strength in Logic"
-
-
 @dataclass
 class SkylandersGiantsOptions(PerGameCommonOptions):
     goal: Goal
@@ -182,18 +167,15 @@ class SkylandersGiantsOptions(PerGameCommonOptions):
     heroicsanity: Heroicsanity
     arenasanity: Arenasanity
     stonesanity: Stonesanity
-    starsanity: Starsanity
     achievementsanity: Achievementsanity
     sandboxed_figures: SandboxedFigures
     sandbox_start: SandboxStart
-    elemental_gates_in_logic: ElementalGatesInLogic
-    feats_of_strength_in_logic: FeatsOfStrengthInLogic
     death_link: DeathLink
 
 
 option_groups = [
     OptionGroup("Figures", [FigurePool, Variants, StartingGiant, StartingSkylander1, StartingSkylander2]),
     OptionGroup("Progression", [ChapterUnlocks, LevelCap, Upgradesanity, UpgradeProgression]),
-    OptionGroup("Sanities", [Chestsanity, Heroicsanity, Arenasanity, Stonesanity, Starsanity, Achievementsanity]),
+    OptionGroup("Sanities", [Chestsanity, Heroicsanity, Arenasanity, Stonesanity, Achievementsanity]),
     OptionGroup("Figure Data", [SandboxedFigures, SandboxStart]),
 ]

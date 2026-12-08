@@ -21,10 +21,12 @@ def chapter_locations(c: Chapter) -> dict[str, list[str]]:
         "legendary_treasure": [f"{n}: Legendary Treasure"] if c.legendary_treasures else [],
         "story_scroll": [f"{n}: Story Scroll"] if c.story_scrolls else [],
         "winged_sapphire": [f"{n}: Winged Sapphire"] if c.winged_sapphires else [],
+        # One Luck-O-Tron wheel in every story and adventure level (Level_200 to Level_215, from the
+        # disc's placed actors, 2026-12-08).
+        "luck_o_tron": [f"{n}: Luck-O-Tron Wheel"] if c.level.startswith("Level_2") else [],
         "hat": [f"{n}: Hat {k}" for k in range(1, c.hats + 1)],
         "chest": [f"{n}: Chest {k}" for k in range(1, c.chests + 1)],
         "skystones": [f"{n}: Skystones Player {k}" for k in range(1, c.skystones + 1)],
-        "stars": [f"{n}: 3 Stars"] if c.number else [],
     }
 
 

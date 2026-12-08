@@ -20,7 +20,7 @@ class TestDefault(SkylandersGiantsTestBase):
 class TestEverything(SkylandersGiantsTestBase):
     options = {
         "figure_pool": "all_compatible", "variants": True, "chestsanity": True, "heroicsanity": True,
-        "arenasanity": True, "stonesanity": True, "starsanity": True, "upgradesanity": True,
+        "arenasanity": True, "stonesanity": True, "upgradesanity": True,
         "upgrade_progression": "progressive_variants", "level_cap": True, "achievementsanity": True,
     }
 
@@ -62,7 +62,7 @@ class TestAchievements(SkylandersGiantsTestBase):
 
 class TestPaintOnly(SkylandersGiantsTestBase):
     options = {"figure_pool": "all_compatible", "variants": True, "chestsanity": True, "stonesanity": True,
-               "starsanity": True, "heroicsanity": True, "arenasanity": True, "achievementsanity": True}
+               "heroicsanity": True, "arenasanity": True, "achievementsanity": True}
 
     def test_no_paint_only_items(self) -> None:
         names = {i.name for i in self.multiworld.itempool}
