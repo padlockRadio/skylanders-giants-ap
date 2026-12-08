@@ -15,7 +15,7 @@ from worlds.LauncherComponents import Component, Type, components, launch as lau
 from .data.achievements import ACHIEVEMENTS, achievement_location
 from .data.levels import ARENAS, PACKS, STORY, Chapter
 from .items import (
-    CHAPTER_UNLOCKS, FIGURES, FIGURES_BY_NAME, PAINT_ONLY_BASE, FILLER, GAME, GLOBAL_UPGRADE, ITEM_GROUPS, ITEM_NAME_TO_ID,
+    BOOST_ITEM, CHAPTER_UNLOCKS, FIGURES, FIGURES_BY_NAME, PAINT_ONLY_BASE, FILLER, GAME, GLOBAL_UPGRADE, ITEM_GROUPS, ITEM_NAME_TO_ID,
     LEVEL_CAP_ITEM, LEVEL_CAP_ITEMS, LEVEL_CAP_START, LEVEL_CAP_STEP, MAX_TIERS, Figure, SkylandersGiantsItem,
     classification, hat_item, legendary_treasure_item, upgrade_item, upgrade_slots,
 )
@@ -287,6 +287,8 @@ class SkylandersGiantsWorld(World):
         return SkylandersGiantsItem(name, classification(name, legendary_goal), ITEM_NAME_TO_ID[name], self.player)
 
     def get_filler_item_name(self) -> str:
+        if self.random.randrange(100) < self.options.gold_xp_boosts.value:
+            return BOOST_ITEM
         return self.random.choice(FILLER)
 
     def create_items(self) -> None:
@@ -337,14 +339,14 @@ class SkylandersGiantsWorld(World):
 
     def fill_slot_data(self) -> dict[str, Any]:
         return {
-            "world_version": "0.0.6",
+            "world_version": "0.0.7",
             "starting_figures": [f.name for f in self.starting_figures],
             # Paint-only variants are no items: the game counts each as its base figure.
             "paint_only_base": PAINT_ONLY_BASE,
             "pool_figures": [f.name for f in self.pool_figures],
             **self.options.as_dict(
                 "goal", "legendary_treasures_needed", "figure_pool", "variants", "chapter_unlocks", "level_cap",
-                "upgradesanity", "upgrade_progression", "chestsanity", "heroicsanity", "arenasanity", "stonesanity",
+                "upgradesanity", "upgrade_progression", "gold_xp_boosts", "chestsanity", "heroicsanity", "arenasanity", "stonesanity",
                 "sandboxed_figures", "sandbox_start", "death_link",
             ),
         }

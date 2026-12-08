@@ -21,7 +21,7 @@ class TestEverything(SkylandersGiantsTestBase):
     options = {
         "figure_pool": "all_compatible", "variants": True, "chestsanity": True, "heroicsanity": True,
         "arenasanity": True, "stonesanity": True, "upgradesanity": True,
-        "upgrade_progression": "progressive_characters", "level_cap": True, "achievementsanity": True,
+        "upgrade_progression": "progressive_characters", "gold_xp_boosts": 50, "level_cap": True, "achievementsanity": True,
     }
 
     def test_all_figures_in_pool_or_start(self) -> None:
@@ -68,3 +68,13 @@ class TestPaintOnly(SkylandersGiantsTestBase):
         names = {i.name for i in self.multiworld.itempool}
         self.assertEqual(names & set(PAINT_ONLY_BASE), set())
         self.assertIn("Granite Crusher", names | {f.name for f in self.world.starting_figures})
+
+
+class TestBoosts(SkylandersGiantsTestBase):
+    options = {"gold_xp_boosts": 100}
+
+    def test_all_filler_is_boosts(self) -> None:
+        from ..items import BOOST_ITEM, FILLER
+        names = [i.name for i in self.multiworld.itempool]
+        self.assertIn(BOOST_ITEM, names)
+        self.assertFalse(any(n in FILLER for n in names))

@@ -91,6 +91,8 @@ def upgrade_slots(figures: list[Figure]) -> list[str]:
 
 MAX_TIERS = 9
 FILLER = ("Gold (100)", "Gold (250)", "Gold (500)", "XP (500)")
+# Each copy raises all gold and XP the game gives by 1% (option Gold and XP Boosts).
+BOOST_ITEM = "Gold and XP Boost"
 
 
 def legendary_treasure_item(chapter_name: str) -> str:
@@ -114,6 +116,7 @@ def _all_item_names() -> list[str]:
     names += [upgrade_item(ch) for ch in CHARACTERS]
     names += [upgrade_item(f.name) for f in FIGURES if f.kind == "skylander" and upgrade_item(f.name) not in names]
     names += list(FILLER)
+    names += [BOOST_ITEM]  # last, so the ids before it stay as they were
     return names
 
 

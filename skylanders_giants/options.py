@@ -105,6 +105,15 @@ class UpgradeProgression(Choice):
     default = 1
 
 
+class GoldXpBoosts(Range):
+    """How many of the filler items (in percent) are Gold and XP Boosts instead of gold or XP.
+    Each Boost received raises all gold and XP the game gives by 1%, for every Skylander."""
+    display_name = "Gold and XP Boosts"
+    range_start = 0
+    range_end = 100
+    default = 0
+
+
 class Chestsanity(Toggle):
     """Every treasure chest is a check."""
     display_name = "Chestsanity"
@@ -161,6 +170,7 @@ class SkylandersGiantsOptions(PerGameCommonOptions):
     level_cap: LevelCap
     upgradesanity: Upgradesanity
     upgrade_progression: UpgradeProgression
+    gold_xp_boosts: GoldXpBoosts
     chestsanity: Chestsanity
     heroicsanity: Heroicsanity
     arenasanity: Arenasanity
@@ -173,7 +183,7 @@ class SkylandersGiantsOptions(PerGameCommonOptions):
 
 option_groups = [
     OptionGroup("Figures", [FigurePool, Variants, StartingGiant, StartingSkylander1, StartingSkylander2]),
-    OptionGroup("Progression", [ChapterUnlocks, LevelCap, Upgradesanity, UpgradeProgression]),
+    OptionGroup("Progression", [ChapterUnlocks, LevelCap, Upgradesanity, UpgradeProgression, GoldXpBoosts]),
     OptionGroup("Sanities", [Chestsanity, Heroicsanity, Arenasanity, Stonesanity, Achievementsanity]),
     OptionGroup("Figure Data", [SandboxedFigures, SandboxStart]),
 ]
