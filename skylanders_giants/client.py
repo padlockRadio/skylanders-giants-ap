@@ -35,6 +35,7 @@ from .items import GAME, legendary_treasure_item
 
 GAME_FOLDER = ("Skylanders", "Giants", "Archipelago")
 POLL_SECONDS = 0.5
+GAME_TIMEOUT_SECONDS = 5  # the game writes game.txt once a second while it runs
 FINAL_COMPLETE = f"{STORY[-1].name}: Complete"
 
 
@@ -102,6 +103,13 @@ class SkylandersGiantsCommandProcessor(ClientCommandProcessor):
                 logger.info(f"This slot's files: {self.ctx.slot_folder}")
         return True
 
+    def _cmd_game(self) -> bool:
+        """Shows whether the game is connected."""
+        if isinstance(self.ctx, SkylandersGiantsContext):
+            connected, folder = self.ctx.game_status()
+            logger.info(f"Game {'connected' if connected else 'not connected'}" + (f" (slot folder {folder})" if folder else ""))
+        return True
+
     def _cmd_resync(self) -> bool:
         """Sends every check the game found again and rewrites the received items."""
         if isinstance(self.ctx, SkylandersGiantsContext):
@@ -126,6 +134,7 @@ class SkylandersGiantsContext(CommonContext):
         self.checks_size = -1
         self.goal_sent = False
         self.watch_task: asyncio.Task | None = None
+        self.game_connected: bool | None = None  # None until first looked at
 
     # Connection -----------------------------------------------------------------------------------
 
@@ -238,8 +247,34 @@ class SkylandersGiantsContext(CommonContext):
                 found.add(int(first))
         return found
 
+    def game_status(self) -> tuple[bool, str]:
+        """Whether GiantsRecomp is running with Archipelago on (its game.txt heartbeat), and its slot folder."""
+        try:
+            fields = dict(line.split("\t", 1) for line in
+                          (self.base / "game.txt").read_text(encoding="utf-8").splitlines() if "\t" in line)
+        except (OSError, ValueError):
+            return False, ""
+        try:
+            age = time.time() - int(fields.get("heartbeat", "0")) / 1000
+        except ValueError:
+            return False, ""
+        return fields.get("running") == "1" and age < GAME_TIMEOUT_SECONDS, fields.get("folder", "")
+
+    def check_game(self) -> None:
+        connected, folder = self.game_status()
+        if connected == self.game_connected:
+            return
+        self.game_connected = connected
+        if connected:
+            mismatch = self.slot_folder and folder and folder != self.slot_folder.name
+            logger.info("Game connected." + (f" It is still on another slot's folder ({folder}); it switches within a "
+                                             f"second." if mismatch else ""))
+        else:
+            logger.info("Game disconnected (not running, or Archipelago is off in giantsrecomp.toml).")
+
     async def watch_game(self) -> None:
         while not self.exit_event.is_set():
+            self.check_game()
             if self.server and self.server.socket and self.slot_folder:
                 found = self.read_checks() & self.server_locations
                 new = found - self.sent_checks - self.checked_locations

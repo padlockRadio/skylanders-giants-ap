@@ -12,6 +12,7 @@ whole to a `.tmp` file and renames it over the old one, so the game never reads 
 | `<folder>/items.txt` | client | every item received: `index, item id, item name, sender, sender's location, flags` |
 | `<folder>/scouts.txt` | client | each of this slot's locations: `location id, item name, receiving player, flags` |
 | `<folder>/messages.txt` | client | appended: `sent<TAB>item<TAB>player<TAB>flags` when one of this slot's checks sent an item to someone else |
+| `game.txt` | game | `running` (1/0), `heartbeat` (Unix ms, written once a second while the game runs with Archipelago on), `folder`: the client says "Game connected" / "Game disconnected" from it (5 s without a heartbeat is disconnected) |
 | `<folder>/shown.txt` | game | `items<TAB>n` and `messages<TAB>bytes`: how much was shown already, so a restart doesn't repeat pop-ups |
 
 `<folder>` is `<seed>_<slot>`, given in `session.txt`. The game keeps using the last slot the client

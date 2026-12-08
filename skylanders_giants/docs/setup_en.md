@@ -1,6 +1,6 @@
 # Skylanders Giants Setup Guide
 
-Version 0.0.4 has the Skylanders Giants Client and the game's side of the link. It is a test
+Version 0.0.5 has the Skylanders Giants Client and the game's side of the link. It is a test
 version: what the game reports as checks is still being confirmed in play (see "What counts" below).
 
 ## Requirements
@@ -22,7 +22,8 @@ version: what the game reports as checks is still being confirmed in play (see "
    `archipelago = true`.
 2. Open the Archipelago Launcher and start **Skylanders Giants Client**. Connect to the room with
    your slot name, as with any client.
-3. Start the game. Keep the client open while you play.
+3. Start the game. The client says "Game connected" when it sees the game (and "Game disconnected"
+   when the game closes); `/game` shows it at any time. Keep the client open while you play.
 
 The client and the game share the folder `Documents\Skylanders\Giants\Archipelago`. Each slot gets
 its own folder there (`<seed>_<slot>`), so two seeds never mix their checks. The `/folder` command

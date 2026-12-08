@@ -339,7 +339,7 @@ class SkylandersGiantsWorld(World):
 
     def fill_slot_data(self) -> dict[str, Any]:
         return {
-            "world_version": "0.0.4",
+            "world_version": "0.0.5",
             "starting_figures": [f.name for f in self.starting_figures],
             # Paint-only variants are no items: the game counts each as its base figure.
             "paint_only_base": PAINT_ONLY_BASE,
