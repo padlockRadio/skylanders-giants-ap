@@ -3,7 +3,10 @@
 An [Archipelago](https://archipelago.gg) world for Skylanders Giants (Xbox 360), played through a fork
 of [GiantsRecomp](https://github.com/padlockRadio/GiantsRecomp), the native Windows port.
 
-**Version 0.0.3:** the APWorld generates seeds, and the Skylanders Giants Client links GiantsRecomp (branch `archipelago`) to a room: checks go out, items come in and pop up in the game, figures stay locked until their item arrives. Being tested in play.
+**Version 0.0.7:** the APWorld generates seeds, and the Skylanders Giants Client links GiantsRecomp (branch `archipelago`) to a room: checks go out, items come in and pop up in the game, figures stay locked until their item arrives. Being tested in play.
+
+- Players: [setup guide](skylanders_giants/docs/setup_en.md) (building the game, installing, the client, portal modes and every option) and [game page](skylanders_giants/docs/en_Skylanders%20Giants.md).
+- How the client and the game talk: [client.md](skylanders_giants/docs/client.md).
 
 - `skylanders_giants/`: the world (copy or symlink into Archipelago's `worlds/`, or zip as `.apworld`)
 - `tools/gen_figures.py`: builds `data/figures.json` from skylanders-portal's figure catalog
