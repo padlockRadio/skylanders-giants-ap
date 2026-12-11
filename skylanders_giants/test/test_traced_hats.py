@@ -86,3 +86,22 @@ class TestTracedHatReader(unittest.TestCase):
         self.assertEqual(self.Reader(self.slot).read(self.logs), ["Molekin Mountain: Hat 2"])
         (self.logs / "giantsrecomp_001.log").unlink()
         self.assertEqual(self.Reader(self.slot).read(self.logs), ["Molekin Mountain: Hat 2"])
+
+
+class TestNotInGameYet(unittest.TestCase):
+    """Options GiantsRecomp has no checks or effects for are turned off, whatever a YAML says."""
+
+    def test_turned_off(self) -> None:
+        from .. import SkylandersGiantsWorld
+        from ..options import NOT_IN_GAME_OFF
+        SkylandersGiantsWorld.allow_not_in_game = False
+        try:
+            multiworld = generate([{name: True for name in NOT_IN_GAME_OFF}], 1)
+        finally:
+            SkylandersGiantsWorld.allow_not_in_game = True
+        options = multiworld.worlds[1].options
+        for name, off in NOT_IN_GAME_OFF.items():
+            self.assertEqual(getattr(options, name).value, off, name)
+        names = {loc.name for loc in multiworld.get_locations(1)}
+        self.assertFalse(any(n.startswith(("Heroic Challenge", "Arena")) or ": Upgrade " in n or "Skystones" in n
+                             for n in names))
