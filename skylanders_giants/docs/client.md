@@ -22,3 +22,11 @@ connected, also while the client is closed. Items whose sender is `Archipelago` 
 The client sends a location only if the server knows it for this slot, and sends the goal when
 the last chapter's `Complete` location is checked (goal Kaos) or enough Legendary Treasure items
 arrived (goal Legendary Treasures).
+
+**Traced Hats** (option `traced_hats`): the game reports a chapter's first hats itself; for the rest,
+the client reads GiantsRecomp's log (`*.log` in the folder set with `/logs`, with
+`archipelago_script_trace = true`). A hat pickup is the trace line `value "collected" of "Save -
+Collection Get/Set - Hat Collectable" = literal 1`. Its level comes from the last `use "..." in <level>`
+line, and only lines after the game logged this slot's `slot folder` count. The k-th pickup in a chapter
+is `<chapter>: Hat k`, and the client sends only the ones past the game's own. Pickups found are kept in
+`<folder>/traced_hats.txt`, so a deleted log loses nothing.

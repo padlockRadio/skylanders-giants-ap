@@ -141,6 +141,15 @@ class Achievementsanity(Toggle):
     display_name = "Achievementsanity"
 
 
+class TracedHats(Toggle):
+    """12 more hats as checks: the second hat of Rumbletown, Cutthroat Carnival, Drill-X's Big Rig,
+    Molekin Mountain, The Oracle, Lost City of Arkus, Bringing Order to Chaos!, Empire of Ice, Pirate Seas
+    and Darklight Crypt, and the second and third of Time of the Giants. The game itself doesn't report
+    these yet: the client reads them from the game's log, so they need `archipelago_script_trace = true`
+    in giantsrecomp.toml and the client told where the game's logs folder is (/logs)."""
+    display_name = "Traced Hats"
+
+
 class SandboxedFigures(DefaultOnToggle):
     """No figure, physical or digital, ever has data written back. Each world keeps its own copy of
     every figure, made when it is first scanned, and the game reads and writes only that copy."""
@@ -176,6 +185,7 @@ class SkylandersGiantsOptions(PerGameCommonOptions):
     arenasanity: Arenasanity
     stonesanity: Stonesanity
     achievementsanity: Achievementsanity
+    traced_hats: TracedHats
     sandboxed_figures: SandboxedFigures
     sandbox_start: SandboxStart
     death_link: DeathLink
@@ -184,6 +194,6 @@ class SkylandersGiantsOptions(PerGameCommonOptions):
 option_groups = [
     OptionGroup("Figures", [FigurePool, Variants, StartingGiant, StartingSkylander1, StartingSkylander2]),
     OptionGroup("Progression", [ChapterUnlocks, LevelCap, Upgradesanity, UpgradeProgression, GoldXpBoosts]),
-    OptionGroup("Sanities", [Chestsanity, Heroicsanity, Arenasanity, Stonesanity, Achievementsanity]),
+    OptionGroup("Sanities", [Chestsanity, Heroicsanity, Arenasanity, Stonesanity, Achievementsanity, TracedHats]),
     OptionGroup("Figure Data", [SandboxedFigures, SandboxStart]),
 ]
