@@ -2,6 +2,11 @@
 
 Counts are the placed pickup objects in each level's level.bld (step 2 scan, 2026-12-07). Chapter 14's
 numbers match the community wiki (2 hats, 1 story scroll, 1 Legendary Treasure).
+
+Hats come from each level's own "_Level Defintion" macro (its "hat 1", "hat 2", "hat 3" parameters name
+the level's hat boxes; tools/disc/leveldef.py, 2026-12-11): Chapter 1 has three, every other story
+chapter and adventure pack two. The step 2 scan counted HatBox_Pickup actors by name and missed the
+ones named after their hat (HatBox_Lampshade, HatBox_Pickup_Rasta...).
 `zones` are the elemental gates found in the level (ElementalIcon actors).
 """
 from dataclasses import dataclass, field
@@ -24,10 +29,10 @@ class Chapter:
 
 
 STORY = (
-    Chapter(1, "Time of the Giants", "Level_213_Tutotial", 1, 4, 1, 1, 1, "Shroomboom", 0, ("Air", "Undead", "Life")),
+    Chapter(1, "Time of the Giants", "Level_213_Tutotial", 3, 4, 1, 1, 1, "Shroomboom", 0, ("Air", "Undead", "Life")),
     Chapter(2, "Junkyard Isles", "Level_214_Tutotial_2", 2, 3, 1, 1, 1, "Hot Head", 1, ("Earth", "Fire")),
-    Chapter(3, "Rumbletown", "Level_201", 1, 3, 1, 1, 1, "Hot Dog", 1, ("Undead", "Life")),
-    Chapter(4, "Cutthroat Carnival", "Level_205_PirateCards", 1, 4, 1, 1, 1, "Swarm", 1, ("Air", "Undead")),
+    Chapter(3, "Rumbletown", "Level_201", 2, 3, 1, 1, 1, "Hot Dog", 1, ("Undead", "Life")),
+    Chapter(4, "Cutthroat Carnival", "Level_205_PirateCards", 2, 4, 1, 1, 1, "Swarm", 1, ("Air", "Undead")),
     Chapter(5, "Glacier Gully", "Level_208_Ice", 2, 4, 1, 1, 1, "Thumpback", 1, ("Fire", "Magic")),
     Chapter(6, "Secret Vault of Secrets", "Level_209_GiantRobot", 2, 4, 1, 1, 1, "Bouncer", 1, ("Tech",)),
     Chapter(7, "Wilikin Village", "Level_210_TheVillage", 2, 4, 1, 1, 1, "Pop Fizz", 2, ("Earth",)),
@@ -35,21 +40,38 @@ STORY = (
     Chapter(9, "Kaos' Castle", "Level_215_Enter_Arkus", 2, 4, 1, 1, 1, "Ninjini", 1, ("Magic", "Tech")),
     Chapter(10, "Aerial Attack!", "Level_212_Defend_the_Ship", 2, 4, 1, 1, 1, "Fright Rider", 0, ("Air", "Water")),
     # The scan found one chest here; to be checked in game.
-    Chapter(11, "Drill-X's Big Rig", "Level_203_The_Machine", 1, 1, 1, 1, 1, "Sprocket", 1, ("Earth", "Life")),
-    Chapter(12, "Molekin Mountain", "Level_200", 1, 4, 1, 1, 1, "Tree Rex", 1, ("Undead", "Tech")),
-    Chapter(13, "The Oracle", "Level_204_Choices", 1, 4, 1, 1, 1, "Eye-Brawl", 1, ()),
+    Chapter(11, "Drill-X's Big Rig", "Level_203_The_Machine", 2, 1, 1, 1, 1, "Sprocket", 1, ("Earth", "Life")),
+    Chapter(12, "Molekin Mountain", "Level_200", 2, 4, 1, 1, 1, "Tree Rex", 1, ("Undead", "Tech")),
+    Chapter(13, "The Oracle", "Level_204_Choices", 2, 4, 1, 1, 1, "Eye-Brawl", 1, ()),
     Chapter(14, "The Autogyro Adventure", "Level_202_ArkeyanCopter", 2, 4, 1, 1, 1, "Jet-Vac", 1, ("Undead", "Water")),
-    Chapter(15, "Lost City of Arkus", "Level_207_Arkus_Adventure", 1, 4, 1, 1, 1, "Chill", 1, ("Fire", "Magic", "Water")),
-    Chapter(16, "Bringing Order to Chaos!", "Level_211_Final_Level", 1, 4, 1, 1, 1, "Flashwing", 2, ("Earth", "Magic")),
+    Chapter(15, "Lost City of Arkus", "Level_207_Arkus_Adventure", 2, 4, 1, 1, 1, "Chill", 1, ("Fire", "Magic", "Water")),
+    Chapter(16, "Bringing Order to Chaos!", "Level_211_Final_Level", 2, 4, 1, 1, 1, "Flashwing", 2, ("Earth", "Magic")),
 )
 
 # Spyro's Adventure adventure packs, playable in Giants with their figure.
 PACKS = (
-    Chapter(0, "Empire of Ice", "Level_003_Catapult", 1, 4, 1, 1, 0, None, 0, ("Undead",), "Empire of Ice"),
-    Chapter(0, "Pirate Seas", "Level_008_IslandTown", 1, 4, 1, 1, 0, None, 0, ("Life",), "Pirate Seas"),
-    Chapter(0, "Darklight Crypt", "Level_036_Haunted_Expansion", 1, 1, 0, 1, 0, None, 0, (), "Darklight Crypt"),
+    Chapter(0, "Empire of Ice", "Level_003_Catapult", 2, 4, 1, 1, 0, None, 0, ("Undead",), "Empire of Ice"),
+    Chapter(0, "Pirate Seas", "Level_008_IslandTown", 2, 4, 1, 1, 0, None, 0, ("Life",), "Pirate Seas"),
+    Chapter(0, "Darklight Crypt", "Level_036_Haunted_Expansion", 2, 1, 0, 1, 0, None, 0, (), "Darklight Crypt"),
     Chapter(0, "Dragon's Peak", "Level_046_Dragon_Expansion", 2, 1, 0, 1, 0, None, 0, ("Air",), "Dragon's Peak"),
 )
+
+# The hat counts of APWorld 0.0.8 and before, by level file. Hats past these were found later; their item
+# and location ids come after every other one, so no id of an earlier version moves.
+HATS_BEFORE_0_0_9 = {
+    "Level_213_Tutotial": 1, "Level_214_Tutotial_2": 2, "Level_201": 1, "Level_205_PirateCards": 1,
+    "Level_208_Ice": 2, "Level_209_GiantRobot": 2, "Level_210_TheVillage": 2, "Level_206": 2,
+    "Level_215_Enter_Arkus": 2, "Level_212_Defend_the_Ship": 2, "Level_203_The_Machine": 1, "Level_200": 1,
+    "Level_204_Choices": 1, "Level_202_ArkeyanCopter": 2, "Level_207_Arkus_Adventure": 1,
+    "Level_211_Final_Level": 1, "Level_003_Catapult": 1, "Level_008_IslandTown": 1,
+    "Level_036_Haunted_Expansion": 1, "Level_046_Dragon_Expansion": 2,
+}
+
+
+def late_hats(c: Chapter) -> range:
+    """The numbers of a chapter's hats added in 0.0.9 (their ids come last)."""
+    return range(HATS_BEFORE_0_0_9[c.level] + 1, c.hats + 1)
+
 
 HUB_SKYSTONES = 4  # Skystones players on the Dread-Yacht
 HEROIC_CHALLENGES = 45  # Challenge_Level_* on the disc

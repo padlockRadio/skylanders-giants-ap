@@ -208,9 +208,12 @@ class TestTightPool(unittest.TestCase):
                         self.assertFalse(location.item.advancement or location.item.useful, location.name)
 
     def test_too_many_required_items(self) -> None:
+        # The treasure goal's 16 required treasures too: since 0.0.9's 12 more hat locations, the pool
+        # without them fits.
         with self.assertRaises(OptionError):
             setup_multiworld([SkylandersGiantsWorld], gen_steps, 1,
-                             {"figure_pool": "all_compatible", "variants": True, "level_cap": True})
+                             {"figure_pool": "all_compatible", "variants": True, "level_cap": True,
+                              "goal": "legendary_treasures"})
 
 
 # Many seeds and multiworlds ------------------------------------------------------------------------

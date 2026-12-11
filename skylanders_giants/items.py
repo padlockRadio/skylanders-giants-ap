@@ -4,7 +4,7 @@ from importlib import resources
 
 from BaseClasses import Item, ItemClassification
 
-from .data.levels import PACKS, STORY
+from .data.levels import PACKS, STORY, late_hats
 
 GAME = "Skylanders Giants"
 BASE_ID = 2_208_000_000
@@ -115,11 +115,12 @@ def _all_item_names() -> list[str]:
     names += CHAPTER_UNLOCKS + [LEVEL_CAP_ITEM, GLOBAL_UPGRADE]
     for c in STORY + PACKS:
         names += [legendary_treasure_item(c.name)] * bool(c.legendary_treasures)
-        names += [hat_item(c.name, k) for k in range(1, c.hats + 1)]
+        names += [hat_item(c.name, k) for k in range(1, c.hats + 1) if k not in late_hats(c)]
     names += [upgrade_item(ch) for ch in CHARACTERS]
     names += [upgrade_item(f.name) for f in FIGURES if f.kind == "skylander" and upgrade_item(f.name) not in names]
     names += list(FILLER)
-    names += [BOOST_ITEM]  # last, so the ids before it stay as they were
+    names += [BOOST_ITEM]  # after the others, so the ids before it stay as they were
+    names += [hat_item(c.name, k) for c in STORY + PACKS for k in late_hats(c)]  # 0.0.9
     return names
 
 
