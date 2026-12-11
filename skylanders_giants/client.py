@@ -126,6 +126,12 @@ class SkylandersGiantsCommandProcessor(ClientCommandProcessor):
             logger.info(f"Game logs folder: {self.ctx.logs_folder or 'not set (/logs <folder>)'}")
         return True
 
+    def _cmd_memory(self) -> bool:
+        """Developer: checks that this client can read the running game's memory (for chapter locks)."""
+        if isinstance(self.ctx, SkylandersGiantsContext):
+            self.ctx.report_memory()
+        return True
+
     def _cmd_resync(self) -> bool:
         """Sends every check the game found again and rewrites the received items."""
         if isinstance(self.ctx, SkylandersGiantsContext):
@@ -284,6 +290,28 @@ class SkylandersGiantsContext(CommonContext):
         write_whole(self.base / LOGS_SETTING, str(folder) + "\n")
         if not folder.is_dir():
             logger.warning(f"{folder} is no folder (yet).")
+
+    def report_memory(self) -> None:
+        """Logs whether the game's memory can be opened, its guest base, and where each save slot the
+        game last wrote is in memory (its 0x2C0 bytes before the checksum)."""
+        from .game_memory import open_game
+        if not self.logs_folder:
+            logger.info("Set the game's logs folder first (/logs <folder>).")
+            return
+        memory, why = open_game(self.logs_folder)
+        if memory is None:
+            logger.info(f"Can't read the game's memory: {why}")
+            return
+        try:
+            logger.info(f"Game memory open, guest base {memory.base:#x}.")
+            saves = self.base.parent
+            for save in sorted(saves.glob("*/*/*/Save_Slot_*/*.xsg")):
+                data = save.read_bytes()
+                body = data[:0x20C]  # 0x20C.. is a stamp and the end a checksum
+                hits = memory.find(body) if any(body) else []
+                logger.info(f"{save.stem}: {', '.join(f'{a:#010x}' for a in hits) or 'not found'}")
+        finally:
+            memory.process.close()
 
     def traced_hat_checks(self) -> set[int]:
         """Traced Hats: the hat locations the game's log shows were picked up but the game can't report."""
