@@ -4,6 +4,9 @@ The game runs through a fork of GiantsRecomp (the native Windows port of the Xbo
 Skylanders Giants Client (client.py, in the Archipelago Launcher) connects it to the server through
 files in the game's Archipelago folder. See docs/setup_en.md.
 """
+import json
+from importlib import resources
+from itertools import combinations
 from typing import Any, ClassVar
 
 from BaseClasses import ItemClassification, LocationProgressType, Region, Tutorial
@@ -26,6 +29,8 @@ from .locations import (
 from .options import GIANTS, SkylandersGiantsOptions, option_groups
 
 VICTORY = "Victory"
+# One source for the version: the manifest the Launcher reads.
+WORLD_VERSION: str = json.loads(resources.files(__package__).joinpath("archipelago.json").read_text(encoding="utf-8"))["world_version"]
 
 
 def launch_client(*args: str) -> None:
@@ -74,7 +79,6 @@ class SkylandersGiantsWorld(World):
             f for f in FIGURES
             if (all_compatible or f.giants_release) and (o.variants or not f.is_variant)
         ]
-        self.starting_figures = []
         self._pick_start()
         self.chapters: list[Chapter] = list(STORY) + (list(PACKS) if all_compatible else [])
 
@@ -89,24 +93,46 @@ class SkylandersGiantsWorld(World):
     def _pick_start(self) -> None:
         o = self.options
         giant = FIGURES_BY_NAME[GIANTS[o.starting_giant.value]]
-        self.starting_figures.append(giant)
-        candidates = [f for f in self.pool_figures
-                      if f.kind == "skylander" and f.giants_release and not f.giant and not f.is_variant]
+        picks: list[Figure | None] = []
         for option in (o.starting_skylander_1, o.starting_skylander_2):
             value = option.value if isinstance(option.value, str) else ""
             if not value or value.lower() in ("any", "random"):
-                left = [f for f in candidates if f not in self.starting_figures]
-                # Chapter 1's elemental zones first, so its pickups are open from the start: without
-                # them the first sphere is a handful of locations and fill can fail.
-                covered = {f.element for f in self.starting_figures}
-                needed = [f for f in left if f.element in STORY[0].zones and f.element not in covered]
-                figure = self.random.choice(needed or left)
-            else:
-                figure = self._named_figure(option, value, [f for f in self.pool_figures
-                                                            if f.kind == "skylander" and f.giants_release])
-                if figure in self.starting_figures:
-                    raise OptionError(f"{self.player_name}: {figure.name} is chosen as a starting figure twice.")
-            self.starting_figures.append(figure)
+                picks.append(None)
+                continue
+            figure = self._named_figure(option, value, [f for f in self.pool_figures
+                                                        if f.kind == "skylander" and f.giants_release])
+            if figure == giant or figure in picks:
+                raise OptionError(f"{self.player_name}: {figure.name} is chosen as a starting figure twice.")
+            picks.append(figure)
+
+        chosen = [giant] + [f for f in picks if f]
+        candidates = [f for f in self.pool_figures if f.kind == "skylander" and f.giants_release
+                      and not f.giant and not f.is_variant and f not in chosen]
+        elements = iter(self._opening_elements({f.element for f in chosen}, picks.count(None),
+                                               {f.element for f in candidates}))
+        for k, figure in enumerate(picks):
+            if figure is None:
+                element = next(elements)
+                figure = self.random.choice([f for f in candidates if f.element == element and f not in picks])
+                picks[k] = figure
+        self.starting_figures = [giant] + picks  # type: ignore[list-item]
+
+    def _opening_elements(self, have: set[str | None], count: int, available: set[str | None]) -> list[str]:
+        """Elements for the random starting Skylanders: the ones that open the earliest chapters' pickups
+        next to the chosen figures, a random one among the best.
+
+        Pickups need every elemental zone of their chapter (full_clear_rule). A start that opens none of
+        the first chapters leaves only their Complete locations for the first gate items (chapter unlocks,
+        the first Level Cap Increase), and fill fails. Each chapter outweighs all later ones together."""
+        def score(elements: tuple[str, ...]) -> int:
+            covered = have | set(elements)
+            return sum(1 << (len(STORY) - c.number) for c in STORY if set(c.zones) <= covered)
+
+        options = list(combinations(sorted(e for e in available if e), count))
+        best = max(score(combo) for combo in options)
+        elements = list(self.random.choice([combo for combo in options if score(combo) == best]))
+        self.random.shuffle(elements)
+        return elements
 
     # Regions and locations -----------------------------------------------------------------------
 
@@ -307,8 +333,11 @@ class SkylandersGiantsWorld(World):
             required += [LEVEL_CAP_ITEM] * LEVEL_CAP_ITEMS
         treasures = [legendary_treasure_item(c.name) for c in self.chapters if c.legendary_treasures]
         if o.goal == o.goal.option_legendary_treasures:
-            required += treasures
-            treasures = []
+            # Only the story's treasures count toward the goal (the client counts those 16), so only
+            # they are required; the adventure packs' stay optional like any other treasure.
+            goal_treasures = self._goal_treasures()
+            required += goal_treasures
+            treasures = [t for t in treasures if t not in goal_treasures]
         optional = treasures + [hat_item(c.name, k) for c in self.chapters for k in range(1, c.hats + 1)]
         if o.upgradesanity:
             if o.upgrade_progression == o.upgrade_progression.option_progressive_upgrades:
@@ -317,12 +346,16 @@ class SkylandersGiantsWorld(World):
                 for owner, figures in self._upgrade_owners().items():
                     optional += [upgrade_item(owner)] * len(upgrade_slots(figures))
 
-        open_slots = len(self.multiworld.get_unfilled_locations(self.player))
-        if len(required) > open_slots:
+        unfilled = self.multiworld.get_unfilled_locations(self.player)
+        open_slots = len(unfilled)
+        # Excluded locations (the hard achievements) only take filler, so filler must be left for each.
+        excluded = sum(1 for loc in unfilled if loc.progress_type == LocationProgressType.EXCLUDED)
+        if len(required) > open_slots - excluded:
             raise OptionError(
-                f"{self.player_name}: {len(required)} required items but only {open_slots} locations. "
-                f"Turn on more sanities (chests, Skystones, heroic, arena, upgrades) or a smaller figure pool.")
-        room = open_slots - len(required)
+                f"{self.player_name}: {len(required)} required items but only {open_slots - excluded} locations "
+                f"that can hold them. Turn on more sanities (chests, Skystones, heroic, arena, upgrades) or a "
+                f"smaller figure pool.")
+        room = open_slots - excluded - len(required)
         if len(optional) > room:
             # Upgrades first, then hats and treasures: drop from the end, keep the start of each chain.
             optional = optional[:room]
@@ -330,16 +363,24 @@ class SkylandersGiantsWorld(World):
         pool += [self.get_filler_item_name() for _ in range(open_slots - len(pool))]
         self.multiworld.itempool += [self.create_item(name) for name in pool]
 
+    def _goal_treasures(self) -> list[str]:
+        """The Legendary Treasures the Legendary Treasures goal counts: the story chapters' only, as the
+        client counts them (the adventure packs' are items too, but never count)."""
+        return [legendary_treasure_item(c.name) for c in STORY if c.legendary_treasures]
+
     def set_rules(self) -> None:
-        self.set_completion_rule(Has(VICTORY) if self.options.goal == self.options.goal.option_kaos
-                                 else HasFromList(*(legendary_treasure_item(c.name) for c in self.chapters if c.legendary_treasures),
-                                                  count=self.options.legendary_treasures_needed.value))
+        o = self.options
+        if o.goal == o.goal.option_kaos:
+            self.set_completion_rule(Has(VICTORY))
+        else:
+            goal = self._goal_treasures()
+            self.set_completion_rule(HasFromList(*goal, count=min(o.legendary_treasures_needed.value, len(goal))))
 
     # Client data -----------------------------------------------------------------------------------
 
     def fill_slot_data(self) -> dict[str, Any]:
         return {
-            "world_version": "0.0.7",
+            "world_version": WORLD_VERSION,
             "starting_figures": [f.name for f in self.starting_figures],
             # Paint-only variants are no items: the game counts each as its base figure.
             "paint_only_base": PAINT_ONLY_BASE,

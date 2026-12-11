@@ -99,6 +99,9 @@ def legendary_treasure_item(chapter_name: str) -> str:
     return f"Legendary Treasure ({chapter_name})"
 
 
+STORY_TREASURES = frozenset(legendary_treasure_item(c.name) for c in STORY if c.legendary_treasures)
+
+
 def hat_item(chapter_name: str, k: int) -> str:
     return f"Hat ({chapter_name} #{k})"
 
@@ -147,7 +150,8 @@ def classification(name: str, legendary_goal: bool) -> ItemClassification:
     if name in CHAPTER_UNLOCKS or name == LEVEL_CAP_ITEM:
         return ItemClassification.progression
     if name.startswith("Legendary Treasure ("):
-        return ItemClassification.progression if legendary_goal else ItemClassification.useful
+        # Only the story's treasures count toward the Legendary Treasures goal.
+        return ItemClassification.progression if legendary_goal and name in STORY_TREASURES else ItemClassification.useful
     if name.startswith(("Hat (", "Progressive Upgrade")):
         return ItemClassification.useful
     return ItemClassification.filler
