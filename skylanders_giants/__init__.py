@@ -16,7 +16,7 @@ from worlds.AutoWorld import WebWorld, World
 from worlds.LauncherComponents import Component, Type, components, launch as launch_component
 
 from .data.achievements import ACHIEVEMENTS, achievement_location
-from .data.levels import ARENAS, PACKS, STORY, Chapter
+from .data.levels import ARENAS, HATS_BEFORE_0_0_9, PACKS, STORY, Chapter
 from .items import (
     BOOST_ITEM, CHAPTER_UNLOCKS, FIGURES, FIGURES_BY_NAME, PAINT_ONLY_BASE, FILLER, GAME, GLOBAL_UPGRADE, ITEM_GROUPS, ITEM_NAME_TO_ID,
     LEVEL_CAP_ITEM, LEVEL_CAP_ITEMS, LEVEL_CAP_START, LEVEL_CAP_STEP, MAX_TIERS, Figure, SkylandersGiantsItem,
@@ -188,6 +188,7 @@ class SkylandersGiantsWorld(World):
             clear = self.full_clear_rule(c)
             for name in kinds["complete"]:
                 self._add(region, name)
+            kinds["hat"] = kinds["hat"][:self.hat_count(c)]
             for kind in ("soul_gem", "legendary_treasure", "story_scroll", "winged_sapphire", "luck_o_tron", "hat"):
                 for name in kinds[kind]:
                     self._add(region, name, clear)
@@ -266,7 +267,7 @@ class SkylandersGiantsWorld(World):
                                 "scrolls": ("story_scrolls", "Story Scroll"), "hats": ("hats", "Hat")}[a.kind]
                 spots: list[tuple[str, str]] = []
                 for c in STORY:
-                    count = getattr(c, field)
+                    count = self.hat_count(c) if a.kind == "hats" else getattr(c, field)
                     for k in range(1, count + 1):
                         spots.append((f"{c.name}: {label} {k}" if a.kind == "hats" else f"{c.name}: {label}", c.name))
                 rule = True_()
@@ -338,7 +339,7 @@ class SkylandersGiantsWorld(World):
             goal_treasures = self._goal_treasures()
             required += goal_treasures
             treasures = [t for t in treasures if t not in goal_treasures]
-        optional = treasures + [hat_item(c.name, k) for c in self.chapters for k in range(1, c.hats + 1)]
+        optional = treasures + [hat_item(c.name, k) for c in self.chapters for k in range(1, self.hat_count(c) + 1)]
         if o.upgradesanity:
             if o.upgrade_progression == o.upgrade_progression.option_progressive_upgrades:
                 optional += [GLOBAL_UPGRADE] * MAX_TIERS
@@ -378,6 +379,11 @@ class SkylandersGiantsWorld(World):
 
     # Client data -----------------------------------------------------------------------------------
 
+    def hat_count(self, c: Chapter) -> int:
+        """The chapter's hats that are checks: every one with Traced Hats, else those the game reports
+        itself (the client reads the others from the game's log)."""
+        return c.hats if self.options.traced_hats else HATS_BEFORE_0_0_9[c.level]
+
     def fill_slot_data(self) -> dict[str, Any]:
         return {
             "world_version": WORLD_VERSION,
@@ -388,6 +394,6 @@ class SkylandersGiantsWorld(World):
             **self.options.as_dict(
                 "goal", "legendary_treasures_needed", "figure_pool", "variants", "chapter_unlocks", "level_cap",
                 "upgradesanity", "upgrade_progression", "gold_xp_boosts", "chestsanity", "heroicsanity", "arenasanity", "stonesanity",
-                "sandboxed_figures", "sandbox_start", "death_link",
+                "traced_hats", "sandboxed_figures", "sandbox_start", "death_link",
             ),
         }

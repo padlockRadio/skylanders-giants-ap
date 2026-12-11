@@ -1,7 +1,7 @@
 from BaseClasses import Location
 
 from .data.achievements import ACHIEVEMENTS, achievement_location
-from .data.levels import ARENAS, HEROIC_CHALLENGES, HUB_SKYSTONES, PACKS, STORY, Chapter
+from .data.levels import ARENAS, HEROIC_CHALLENGES, HUB_SKYSTONES, PACKS, STORY, Chapter, late_hats
 from .items import CHARACTERS, FIGURES, GAME, upgrade_slots
 
 BASE_ID = 2_208_100_000
@@ -42,9 +42,10 @@ def upgrade_locations(owner: str, slots: list[str]) -> list[str]:
 
 def _all_location_names() -> list[str]:
     names: list[str] = []
+    late = [f"{c.name}: Hat {k}" for c in STORY + PACKS for k in late_hats(c)]
     for c in STORY + PACKS:
         for kind in chapter_locations(c).values():
-            names += kind
+            names += [n for n in kind if n not in late]
     names += HUB_SKYSTONES_LOCATIONS + HEROIC_LOCATIONS + ARENA_LOCATIONS
     names += ACHIEVEMENT_LOCATIONS
     for ch in CHARACTERS:
@@ -52,6 +53,7 @@ def _all_location_names() -> list[str]:
     for f in FIGURES:
         if f.kind == "skylander":
             names += upgrade_locations(f.name, upgrade_slots([f]))
+    names += late  # hats found in 0.0.9: last, so no earlier id moves
     return list(dict.fromkeys(names))
 
 

@@ -1,6 +1,6 @@
 # Skylanders Giants Setup Guide
 
-Version 0.0.8 has the Skylanders Giants Client and the game's side of the link. It is a test
+Version 0.0.9 has the Skylanders Giants Client and the game's side of the link. It is a test
 version: what the game reports as checks is still being confirmed in play (see "What counts" below).
 
 ## Requirements
@@ -44,3 +44,17 @@ Confirmed in play: finishing a chapter, its Soul Gem, Legendary Treasure, Story 
 Sapphire and hats, and achievements (Achievementsanity). Chests and Luck-O-Tron wheels (one per
 story chapter) are recorded but not yet confirmed. Skystones, the level cap and upgrades are not
 recorded yet. Elemental gates and Feats of Strength are always in logic.
+
+## Traced Hats (optional)
+
+Every chapter has two hats (Chapter 1 has three), but the game only reports the ones APWorld 0.0.8 knew
+about. The **Traced Hats** option adds the other 12 as checks. The client reads them from the game's
+log, so it needs two things:
+
+1. In `giantsrecomp.toml`, set `archipelago_script_trace = true`.
+2. Tell the client where the game writes its logs, once: `/logs <folder>`, the `logs` folder next to
+   GiantsRecomp's exe (or start it with `--logs <folder>`). It remembers the folder.
+
+Leave the option off unless both are set up: those 12 hats would otherwise never send, and could hold
+something you need. Known limit: Traced Hats aren't marked collected in the game, so one can appear
+again when you replay its chapter. In Time of the Giants, picking it up again counts as the third hat.
