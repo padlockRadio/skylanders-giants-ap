@@ -13,6 +13,18 @@ class TestHats(unittest.TestCase):
         self.assertIn("Time of the Giants: Hat 3", hats)
 
 
+class TestAreasanity(unittest.TestCase):
+    def test_one_per_elemental_zone(self) -> None:
+        multiworld = generate([{"areasanity": True}], 1)
+        areas = {loc.name for loc in multiworld.get_locations(1) if ": Elemental Area " in loc.name}
+        self.assertEqual(len(areas), sum(len(c.zones) for c in multiworld.worlds[1].chapters))
+        self.assertIn("Time of the Giants: Elemental Area 3", areas)
+
+    def test_off_by_default(self) -> None:
+        multiworld = generate([{}], 1)
+        self.assertFalse(any(": Elemental Area " in loc.name for loc in multiworld.get_locations(1)))
+
+
 class TestNotInGameYet(unittest.TestCase):
     """Options GiantsRecomp has no checks or effects for are turned off, whatever a YAML says."""
 

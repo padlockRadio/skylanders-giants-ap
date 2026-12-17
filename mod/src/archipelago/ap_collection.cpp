@@ -39,7 +39,7 @@ REXCVAR_DEFINE_BOOL(archipelago_keep_local_rewards, false, "Archipelago",
 namespace giantsrecomp::ap {
 namespace {
 
-enum Kind : uint8_t { kUnknown = 0, kNone, kHat, kStoryScroll, kWingedSapphire, kLegendaryTreasure, kLuckOTron, kSoulGem };
+enum Kind : uint8_t { kUnknown = 0, kNone, kHat, kStoryScroll, kWingedSapphire, kLegendaryTreasure, kLuckOTron, kSoulGem, kArea };
 
 bool GuestHeap(uint32_t a) { return a >= 0x40000000u && a <= 0xBFFFFF00u; }
 
@@ -50,6 +50,9 @@ std::string_view NameAt(const uint8_t* base, uint32_t name) {
 }
 
 Kind KindOfMacro(std::string_view name) {
+  // Areasanity (0.0.12): an area of the level found, "found" 1 (from the global scripts; to be
+  // confirmed in play which areas the game counts).
+  if (name == "Save - Completion Get/Set Level Area Found") return kArea;
   constexpr std::string_view kPrefix = "Save - Collection Get/Set - ";
   if (name.substr(0, kPrefix.size()) != kPrefix) return kNone;
   const std::string_view kind = name.substr(kPrefix.size());
@@ -125,6 +128,7 @@ void PickedUp(Kind kind) {
     case kWingedSapphire: Check(chapter + ": Winged Sapphire"); return;
     case kLegendaryTreasure: Check(chapter + ": Legendary Treasure"); return;
     case kLuckOTron: Check(chapter + ": Luck-O-Tron Wheel"); return;
+    case kArea: (void)NextOf(chapter, "Elemental Area", 8); return;
     default: return;
   }
 }
@@ -180,11 +184,13 @@ void CollectionParameterValue(uint8_t* base, uint32_t param, uint32_t value) {
   if (!Enabled() || !GuestHeap(param) || !GuestHeap(value)) return;
   static constexpr char kCollected[] = "collected";
   static constexpr char kHatId[] = "hat id";
+  static constexpr char kFound[] = "found";
   const uint32_t name = LoadBE<uint32_t>(base + param + 0x1C) & ~1u;
   if (!GuestHeap(name)) return;
   Role role = kNoRole;
   if (base[name] == 'c' && std::memcmp(base + name, kCollected, sizeof(kCollected)) == 0) role = kRoleCollected;
   if (base[name] == 'h' && std::memcmp(base + name, kHatId, sizeof(kHatId)) == 0) role = kRoleId;
+  if (base[name] == 'f' && std::memcmp(base + name, kFound, sizeof(kFound)) == 0) role = kRoleCollected;
   if (role == kNoRole) return;
   const uint32_t macro = LoadBE<uint32_t>(base + param + 0x38);
   if (!GuestHeap(macro)) return;
@@ -203,6 +209,10 @@ void CollectionParameterValue(uint8_t* base, uint32_t param, uint32_t value) {
   const int32_t literal = int32_t(LoadBE<uint32_t>(base + stack + 0x20));
   if (literal < 1) return;
   g_pending = {};  // a pickup: nothing to answer
+  if (kind == kArea) {
+    PickedUp(kind);  // a check only: the game keeps its own record of the area
+    return;
+  }
   // Every collectible is only a check (0.0.12): its save write is left out, so the game's collection
   // fills in only from the items received (CollectionValueStored), not from what was picked up.
   g_hold_save_until = std::chrono::steady_clock::now() + std::chrono::milliseconds(50);

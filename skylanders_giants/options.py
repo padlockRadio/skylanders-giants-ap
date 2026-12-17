@@ -129,6 +129,12 @@ class Chestsanity(Toggle):
     display_name = "Chestsanity"
 
 
+class Areasanity(Toggle):
+    """Entering each elemental zone (the areas behind elemental gates) is a check. A chapter's areas
+    count in the order you enter them. New in 0.0.12 and not yet confirmed in play."""
+    display_name = "Areasanity"
+
+
 class Heroicsanity(Toggle):
     """Every Heroic Challenge is a check."""
     display_name = "Heroicsanity"
@@ -192,6 +198,7 @@ class SkylandersGiantsOptions(PerGameCommonOptions):
     upgrade_progression: UpgradeProgression
     gold_xp_boosts: GoldXpBoosts
     chestsanity: Chestsanity
+    areasanity: Areasanity
     heroicsanity: Heroicsanity
     arenasanity: Arenasanity
     stonesanity: Stonesanity
@@ -204,7 +211,7 @@ class SkylandersGiantsOptions(PerGameCommonOptions):
 option_groups = [
     OptionGroup("Figures", [FigurePool, Variants, StartingGiant, StartingSkylander1, StartingSkylander2]),
     OptionGroup("Progression", [ChapterUnlocks, LevelCap, GoldXpBoosts]),
-    OptionGroup("Sanities", [Chestsanity, Achievementsanity]),
+    OptionGroup("Sanities", [Chestsanity, Areasanity, Achievementsanity]),
 ]
 
 # The option names of NOT_IN_GAME_YET, and the value generation sets them to.
