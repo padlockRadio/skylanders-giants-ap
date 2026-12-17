@@ -29,7 +29,7 @@ is read first, so settings kept there from before still count):
 | Setting | Default | What it does |
 | --- | --- | --- |
 | `archipelago` | true | Off: the mod loads but does nothing |
-| `archipelago_keep_local_rewards` | false | Testing: hats and Soul Gems are also given by the game itself |
+| `archipelago_keep_local_rewards` | false | Testing: collectibles picked up are also given by the game itself |
 | `archipelago_script_trace` | false | Developer: logs the game's collection scripts |
 
 ## Files

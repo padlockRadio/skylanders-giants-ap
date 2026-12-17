@@ -30,10 +30,15 @@ challenges and upgrades bought from Persephone.
 
 ## Which items can be in other worlds?
 
-Figures, chapter unlocks, Level Cap Increases, hats, Legendary Treasures, and as filler gold, XP and
-Gold and XP Boosts. Received gold and XP are added to your next pickup or award, and Boosts raise all
-gold and XP by 1% each. Received hats and Legendary Treasures don't appear in the game yet; the
-treasures count toward the Legendary Treasures goal.
+Figures, chapter unlocks, Level Cap Increases, and every chapter's collectibles: Soul Gems, Legendary
+Treasures, hats, Story Scrolls, Winged Sapphires and Luck-O-Tron wheels. As filler: gold, XP and Gold and
+XP Boosts. Treasure chests are only locations.
+
+Picking up a collectible sends its check and nothing else: the game's collection, its hat menu and the
+accolades that count collectibles fill in only from items received. Received gold and XP are added to
+your next pickup or award, and Boosts raise all gold and XP by 1% each. A received hat shows in the hat
+menu once its hat box was opened in your save (that is how the game names its hats). The other
+collectibles don't show in the game yet; Legendary Treasures count toward the Legendary Treasures goal.
 
 ## How does logic work?
 

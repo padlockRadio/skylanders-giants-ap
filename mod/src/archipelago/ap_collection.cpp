@@ -28,11 +28,12 @@
 
 #include "archipelago/guest_read.h"
 
+#include "archipelago/ap_bridge.h"
 #include "archipelago/ap_state.h"
 
 
 REXCVAR_DEFINE_BOOL(archipelago_keep_local_rewards, false, "Archipelago",
-                    "Testing: hats and Soul Gems picked up are also granted by the game itself, with its own pop-ups "
+                    "Testing: collectibles picked up are also granted by the game itself, with its own pop-ups "
                     "(off: they are only checks, and the multiworld gives the items)");
 
 namespace giantsrecomp::ap {
@@ -202,31 +203,29 @@ void CollectionParameterValue(uint8_t* base, uint32_t param, uint32_t value) {
   const int32_t literal = int32_t(LoadBE<uint32_t>(base + stack + 0x20));
   if (literal < 1) return;
   g_pending = {};  // a pickup: nothing to answer
-  if (kind == kHat || kind == kSoulGem) g_hold_save_until = std::chrono::steady_clock::now() + std::chrono::milliseconds(50);
+  // Every collectible is only a check (0.0.12): its save write is left out, so the game's collection
+  // fills in only from the items received (CollectionValueStored), not from what was picked up.
+  g_hold_save_until = std::chrono::steady_clock::now() + std::chrono::milliseconds(50);
   if (kind != kSoulGem) PickedUp(kind);
 }
 
 namespace {
 
-// Whether this level's pickup of `kind` (a hat: the one with the id just bound) was checked already.
-bool AlreadyChecked(Kind kind, std::string& location) {
-  const std::string level = CurrentLevel();
-  const Chapter* c = ChapterOfLevel(level);
-  if (!c) return false;  // the hub (its hat list, the shop) asks too: left to the game
-  const std::string chapter = c->name;
-  switch (kind) {
-    case kHat:
-      if (!g_hat_id_known) return false;
-      location = PickupLocation(level, g_hat_id);
-      break;
-    case kStoryScroll: location = chapter + ": Story Scroll"; break;
-    case kWingedSapphire: location = chapter + ": Winged Sapphire"; break;
-    case kLegendaryTreasure: location = chapter + ": Legendary Treasure"; break;
-    case kLuckOTron: location = chapter + ": Luck-O-Tron Wheel"; break;
-    case kSoulGem: location = chapter + ": Soul Gem"; break;
-    default: return false;
-  }
-  return !location.empty() && IsChecked(location);
+// The hat item a hat location gives ("Time of the Giants: Hat 1" -> "Hat (Time of the Giants #1)").
+std::string HatItemOf(const std::string& location) {
+  const size_t at = location.rfind(": Hat ");
+  if (at == std::string::npos) return {};
+  return "Hat (" + location.substr(0, at) + " #" + location.substr(at + 6) + ")";
+}
+
+// Whether the game is to be told that the hat with the id just bound is collected: its item has
+// arrived. A hat's id is learned when its box is first opened (RememberPickup), so a hat item that
+// arrives earlier counts once its box was opened.
+bool HatReceived(std::string& location) {
+  if (!g_hat_id_known) return false;
+  location = PickupLocation(CurrentLevel(), g_hat_id);
+  if (location.empty()) return false;
+  return HasItem(HatItemOf(location));
 }
 
 }  // namespace
@@ -249,15 +248,23 @@ void CollectionValueStored(uint8_t* base, uint32_t cell, uint32_t type, uint32_t
   // the value becomes 1, so the macro takes its set path, whose save is left out (SkipMacro), and the
   // script sees "collected".
   if (value != -1 || REXCVAR_GET(archipelago_keep_local_rewards)) return;
+  // Before 0.0.12 a checked pickup was answered "collected" here, but the game asks the same question
+  // for its collection screens, its hat menu and its accolades (Achievement: Hint Scholar after one
+  // Story Scroll, a hat wearable before its item came), and for scrolls, sapphires and the others it
+  // binds no id to tell them apart. Now only a hat whose item arrived is answered "collected"; the
+  // others keep the game's own answer (a pickup checked already shows again, and sends nothing new).
+  if (pending.kind != kHat) return;
   std::string location;
-  if (!AlreadyChecked(pending.kind, location)) return;
+  const bool received = HatReceived(location);
+  g_hat_id_known = false;  // an id answers one question: the next hat binds its own
+  if (!received) return;
   StoreBE<uint32_t>(base + cell, 1u);
   g_hold_save_until = std::chrono::steady_clock::now() + std::chrono::milliseconds(50);
   static std::mutex told_mutex;
   static std::unordered_set<std::string> told;
   std::lock_guard lock(told_mutex);
   if (told.insert(location).second) {
-    REXLOG_INFO("Archipelago: \"{}\" is checked: the game is told it was collected (no new pickup)", location);
+    REXLOG_INFO("Archipelago: \"{}\": its item arrived, so the game is told the hat is collected", location);
   }
 }
 

@@ -71,7 +71,7 @@ class TestPaintOnly(SkylandersGiantsTestBase):
 
 
 class TestBoosts(SkylandersGiantsTestBase):
-    options = {"gold_xp_boosts": 100}
+    options = {"gold_xp_boosts": 100, "chestsanity": True}  # room for filler next to the collectibles
 
     def test_all_filler_is_boosts(self) -> None:
         from ..items import BOOST_ITEM, FILLER

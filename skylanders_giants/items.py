@@ -106,6 +106,32 @@ def hat_item(chapter_name: str, k: int) -> str:
     return f"Hat ({chapter_name} #{k})"
 
 
+def story_scroll_item(chapter_name: str) -> str:
+    return f"Story Scroll ({chapter_name})"
+
+
+def winged_sapphire_item(chapter_name: str) -> str:
+    return f"Winged Sapphire ({chapter_name})"
+
+
+def luck_o_tron_item(chapter_name: str) -> str:
+    return f"Luck-O-Tron Wheel ({chapter_name})"
+
+
+def soul_gem_item(character: str) -> str:
+    return f"Soul Gem ({character})"
+
+
+def collectible_items(c) -> list[str]:
+    """The items a chapter's collectibles give (0.0.12): picked up, each is only a check, and the game's
+    collection fills in when the item arrives. Hats and Legendary Treasures have their own items."""
+    names = [soul_gem_item(c.soul_gem)] if c.soul_gem else []
+    names += [story_scroll_item(c.name)] * bool(c.story_scrolls)
+    names += [winged_sapphire_item(c.name)] * bool(c.winged_sapphires)
+    names += [luck_o_tron_item(c.name)] * c.level.startswith("Level_2")  # as locations.py: story chapters only
+    return names
+
+
 def upgrade_item(owner: str) -> str:
     return f"Progressive Upgrade: {owner}"
 
@@ -121,6 +147,7 @@ def _all_item_names() -> list[str]:
     names += list(FILLER)
     names += [BOOST_ITEM]  # after the others, so the ids before it stay as they were
     names += [hat_item(c.name, k) for c in STORY + PACKS for k in late_hats(c)]  # 0.0.9
+    names += [n for c in STORY + PACKS for n in collectible_items(c)]  # 0.0.12
     return names
 
 
@@ -135,6 +162,10 @@ ITEM_GROUPS = {
     "Chapter Unlocks": set(CHAPTER_UNLOCKS),
     "Legendary Treasures": {n for n in ITEM_NAME_TO_ID if n.startswith("Legendary Treasure (")},
     "Hats": {n for n in ITEM_NAME_TO_ID if n.startswith("Hat (")},
+    "Soul Gems": {n for n in ITEM_NAME_TO_ID if n.startswith("Soul Gem (")},
+    "Story Scrolls": {n for n in ITEM_NAME_TO_ID if n.startswith("Story Scroll (")},
+    "Winged Sapphires": {n for n in ITEM_NAME_TO_ID if n.startswith("Winged Sapphire (")},
+    "Luck-O-Tron Wheels": {n for n in ITEM_NAME_TO_ID if n.startswith("Luck-O-Tron Wheel (")},
 }
 for _element in ("Air", "Earth", "Fire", "Water", "Magic", "Tech", "Life", "Undead"):
     ITEM_GROUPS[f"{_element} Skylanders"] = {f.name for f in FIGURES if f.element == _element}
@@ -153,6 +184,7 @@ def classification(name: str, legendary_goal: bool) -> ItemClassification:
     if name.startswith("Legendary Treasure ("):
         # Only the story's treasures count toward the Legendary Treasures goal.
         return ItemClassification.progression if legendary_goal and name in STORY_TREASURES else ItemClassification.useful
-    if name.startswith(("Hat (", "Progressive Upgrade")):
+    if name.startswith(("Hat (", "Progressive Upgrade", "Soul Gem (", "Story Scroll (", "Winged Sapphire (",
+                        "Luck-O-Tron Wheel (")):
         return ItemClassification.useful
     return ItemClassification.filler

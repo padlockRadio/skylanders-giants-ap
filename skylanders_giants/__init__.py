@@ -21,7 +21,7 @@ from .data.levels import ARENAS, PACKS, STORY, Chapter
 from .items import (
     BOOST_ITEM, CHAPTER_UNLOCKS, FIGURES, FIGURES_BY_NAME, PAINT_ONLY_BASE, FILLER, GAME, GLOBAL_UPGRADE, ITEM_GROUPS, ITEM_NAME_TO_ID,
     LEVEL_CAP_ITEM, LEVEL_CAP_ITEMS, LEVEL_CAP_START, LEVEL_CAP_STEP, MAX_TIERS, Figure, SkylandersGiantsItem,
-    classification, hat_item, legendary_treasure_item, upgrade_item, upgrade_slots,
+    classification, collectible_items, hat_item, legendary_treasure_item, soul_gem_item, upgrade_item, upgrade_slots,
 )
 from .locations import (
     ARENA_LOCATIONS, HEROIC_LOCATIONS, HUB, HUB_SKYSTONES_LOCATIONS, LOCATION_NAME_TO_ID, SkylandersGiantsLocation,
@@ -311,8 +311,7 @@ class SkylandersGiantsWorld(World):
             for slot, name in zip(upgrade_slots(figures), upgrade_locations(owner, upgrade_slots(figures))):
                 rule: Rule = has_owner
                 if slot == "Soul Gem Upgrade":
-                    chapter = gem_chapter[figures[0].character]
-                    rule = rule & CanReachLocation(f"{chapter.name}: Soul Gem", parent_region_name=chapter.name)
+                    rule = rule & Has(soul_gem_item(figures[0].character))
                 elif slot == "Wow Pow":
                     rule = HasAny(*(f.name for f in figures if f.series2))
                 self._add(hub, name, rule)
@@ -321,7 +320,10 @@ class SkylandersGiantsWorld(World):
 
     def create_item(self, name: str) -> SkylandersGiantsItem:
         legendary_goal = self.options.goal == self.options.goal.option_legendary_treasures
-        return SkylandersGiantsItem(name, classification(name, legendary_goal), ITEM_NAME_TO_ID[name], self.player)
+        kind = classification(name, legendary_goal)
+        if self.options.upgradesanity and name.startswith("Soul Gem ("):
+            kind = ItemClassification.progression  # a Soul Gem Upgrade location asks for it
+        return SkylandersGiantsItem(name, kind, ITEM_NAME_TO_ID[name], self.player)
 
     def get_filler_item_name(self) -> str:
         if self.random.randrange(100) < self.options.gold_xp_boosts.value:
@@ -349,7 +351,13 @@ class SkylandersGiantsWorld(World):
             goal_treasures = self._goal_treasures()
             required += goal_treasures
             treasures = [t for t in treasures if t not in goal_treasures]
-        optional = treasures + [hat_item(c.name, k) for c in self.chapters for k in range(1, c.hats + 1)]
+        gems = [soul_gem_item(c.soul_gem) for c in self.chapters if c.soul_gem]
+        if o.upgradesanity:
+            # A Soul Gem Upgrade needs its Soul Gem item.
+            required += [g for g in gems if g in self._gem_owners()]
+        optional = [g for g in gems if g not in required] + treasures
+        optional += [hat_item(c.name, k) for c in self.chapters for k in range(1, c.hats + 1)]
+        optional += [n for c in self.chapters for n in collectible_items(c) if not n.startswith("Soul Gem (")]
         if o.upgradesanity:
             if o.upgrade_progression == o.upgrade_progression.option_progressive_upgrades:
                 optional += [GLOBAL_UPGRADE] * MAX_TIERS
@@ -373,6 +381,11 @@ class SkylandersGiantsWorld(World):
         pool = required + optional
         pool += [self.get_filler_item_name() for _ in range(open_slots - len(pool))]
         self.multiworld.itempool += [self.create_item(name) for name in pool]
+
+    def _gem_owners(self) -> set[str]:
+        """Soul Gem items an upgrade location asks for."""
+        return {soul_gem_item(owner) for owner, figures in self._upgrade_owners().items()
+                if "Soul Gem Upgrade" in upgrade_slots(figures)}
 
     def _goal_treasures(self) -> list[str]:
         """The Legendary Treasures the Legendary Treasures goal counts: the story chapters' only, as the
