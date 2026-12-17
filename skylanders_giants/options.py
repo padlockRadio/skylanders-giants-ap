@@ -72,8 +72,7 @@ class StartingGiant(Choice):
 
 class StartingSkylander1(TextChoice):
     """The first of the two Skylanders you start with: any Giants-release figure by its exact name
-    (e.g. "Pop Fizz" or "Spyro (Series 2)"), or "any": picked at random among the ones whose elements
-    open the most pickups in the early chapters."""
+    (e.g. "Pop Fizz" or "Spyro (Series 2)"), or "any": picked at random."""
     display_name = "Starting Skylander 1"
     option_any = 0
     default = 0

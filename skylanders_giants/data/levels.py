@@ -81,3 +81,46 @@ ELEMENTS = ("Air", "Earth", "Fire", "Water", "Magic", "Tech", "Life", "Undead")
 # Upgrade tiers: 1-4 basic, 5-7 the chosen path, 8 the Soul Gem upgrade, 9 Wow Pow (Series 2 only).
 BASE_TIERS = 8
 WOW_POW_TIER = 9
+
+
+# Where each pickup lies, for the logic (0.0.12). A pickup's needs are elements whose gate it lies behind,
+# and "Giant" for a Feat of Strength or a Giant-only wall. Read from the community wiki's chapter pages
+# (skylanders.fandom.com, 2026-12-17), which say where each pickup is for Chapters 1-3 and part of
+# Chapter 4; where the wiki is unclear the need is kept (Rumbletown's Loglifter's Secret Place and
+# Soul Gem, reached through Bridge Belly Dumps, keep Undead). Chests and hats are listed one entry per
+# pickup: the game fills "Chest 1", "Chest 2"... in the order they are opened, so "Chest k" needs any k
+# of them. A kind a chapter does not list here keeps the old rule (every zone of the chapter and a Giant).
+PICKUP_NEEDS: dict[str, dict[str, tuple[tuple[str, ...], ...]]] = {
+    "Time of the Giants": {
+        "hat": (("Life",), ("Air",), ("Undead",)),  # Flower Fairy, Turban, Paper Fast Food
+        "chest": ((), ("Giant",), ("Giant",), ("Air",)),  # Turtle Falls, Ancient Mines, Hungry Depths, Windy Work Site
+        "soul_gem": (("Giant",),),
+        "legendary_treasure": ((),),
+        "story_scroll": ((),),
+        "winged_sapphire": (("Giant",),),
+        "luck_o_tron": (("Giant",),),
+    },
+    "Junkyard Isles": {
+        "hat": (("Earth",), ("Fire",)),  # Police Siren (Under Mines), Biter (Boiling Cavern)
+        "chest": (("Giant",), ("Giant",), ("Giant",), ("Earth",)),  # The Cave, Hephaestus's Chain, Forgotten Reach, Under Mines
+        "soul_gem": (("Giant",),),
+        "legendary_treasure": (("Giant",),),
+        "story_scroll": ((),),
+        "winged_sapphire": ((),),
+        "luck_o_tron": ((),),
+    },
+    "Rumbletown": {
+        "hat": (("Undead", "Giant"), ("Life",)),  # Pilgrim (Stink Breeze Point), Carrot (first Life gate)
+        # Cavern of Echoing Nibbles, Weed Whisper Home, Loglifter's Secret Place, Lost Well
+        "chest": ((), ("Life",), ("Undead", "Giant"), ("Giant",)),
+        "soul_gem": (("Undead",),),
+        "legendary_treasure": ((),),
+        "story_scroll": (("Life",),),  # Quigley's Grotto
+        "winged_sapphire": (("Life",),),  # Shadow Grove
+        "luck_o_tron": ((),),
+    },
+    "Cutthroat Carnival": {
+        "legendary_treasure": ((),),  # Pirate Island
+        "luck_o_tron": (("Giant",),),  # Pirate Prison
+    },
+}

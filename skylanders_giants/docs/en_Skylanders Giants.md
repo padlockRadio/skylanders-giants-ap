@@ -43,7 +43,9 @@ collectibles don't show in the game yet; Legendary Treasures count toward the Le
 
 ## How does logic work?
 
-Elemental zones need a Skylander of that element, Feats of Strength need a Giant. Every pickup
-beyond a chapter's main path conservatively needs all of that chapter's elemental zones and a Giant,
-until each pickup's area is mapped. Kaos needs the number of Skylanders set in Skylanders Needed for
+Elemental zones need a Skylander of that element, Feats of Strength need a Giant. In Time of the
+Giants, Junkyard Isles and Rumbletown (and for Cutthroat Carnival's Legendary Treasure and Luck-O-Tron
+Wheel) each pickup needs only the gate it lies behind, as the community wiki places it. Every other
+pickup still conservatively needs all of its chapter's elemental zones and a Giant, until its area is
+mapped. Your two starting Skylanders are random and need not match Chapter 1's gates. Kaos needs the number of Skylanders set in Skylanders Needed for
 Kaos (logic only).

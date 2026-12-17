@@ -42,3 +42,18 @@ class TestNotInGameYet(unittest.TestCase):
         names = {loc.name for loc in multiworld.get_locations(1)}
         self.assertFalse(any(n.startswith(("Heroic Challenge", "Arena")) or ": Upgrade " in n or "Skystones" in n
                              for n in names))
+
+
+class TestPickupNeeds(unittest.TestCase):
+    def test_mapped_kinds_cover_every_pickup(self):
+        from ..data.levels import PACKS, PICKUP_NEEDS, STORY
+        from ..locations import chapter_locations
+        by_name = {c.name: c for c in STORY + PACKS}
+        for chapter, kinds in PICKUP_NEEDS.items():
+            c = by_name[chapter]
+            for kind, needs in kinds.items():
+                names = chapter_locations(c)[kind]
+                self.assertGreaterEqual(len(needs), len(names), f"{chapter} {kind}")
+                for need in needs:
+                    for n in need:
+                        self.assertIn(n, set(c.zones) | {"Giant"}, f"{chapter} {kind}")

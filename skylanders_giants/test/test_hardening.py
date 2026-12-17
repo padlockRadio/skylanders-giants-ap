@@ -157,18 +157,19 @@ class TestEverythingWithCap(SkylandersGiantsTestBase):
 
 # Start ---------------------------------------------------------------------------------------------
 
-class TestRandomStartOpensEarlyChapter(unittest.TestCase):
-    """Random starting Skylanders always open the pickups of one of the first three chapters, so the
-    first gate items have room (see SkylandersGiantsWorld._most_opening)."""
+class TestRandomStart(unittest.TestCase):
+    """Random starting Skylanders are fully random (0.0.12): three different figures, and over many
+    seeds some starts match none of Chapter 1's zones."""
 
     def test_many_seeds(self) -> None:
+        unmatched = 0
         for seed in range(60):
             with self.subTest(seed=seed):
                 world = setup_multiworld([SkylandersGiantsWorld], ("generate_early",), seed).worlds[1]
                 elements = {f.element for f in world.starting_figures}
-                self.assertTrue(any(set(c.zones) <= elements for c in STORY[:3]),
-                                [f.name for f in world.starting_figures])
+                unmatched += not set(STORY[0].zones) <= elements
                 self.assertEqual(len({f.name for f in world.starting_figures}), 3)
+        self.assertGreater(unmatched, 0)
 
 
 class TestStartErrors(unittest.TestCase):

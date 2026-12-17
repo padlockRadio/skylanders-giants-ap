@@ -7,16 +7,17 @@ files in the game's Archipelago folder. See docs/setup_en.md.
 import json
 import logging
 from importlib import resources
+from itertools import combinations
 from typing import Any, ClassVar
 
 from BaseClasses import ItemClassification, LocationProgressType, Region, Tutorial
 from Options import OptionError
-from rule_builder.rules import CanReachLocation, Has, HasAny, HasFromList, Rule, True_
+from rule_builder.rules import And, CanReachLocation, Has, HasAny, HasFromList, Or, Rule, True_
 from worlds.AutoWorld import WebWorld, World
 from worlds.LauncherComponents import Component, Type, components, launch as launch_component
 
 from .data.achievements import ACHIEVEMENTS, achievement_location
-from .data.levels import ARENAS, PACKS, STORY, Chapter
+from .data.levels import ARENAS, PACKS, PICKUP_NEEDS, STORY, Chapter
 from .items import (
     BOOST_ITEM, CHAPTER_UNLOCKS, FIGURES, FIGURES_BY_NAME, PAINT_ONLY_BASE, FILLER, GAME, GLOBAL_UPGRADE, ITEM_GROUPS, ITEM_NAME_TO_ID,
     LEVEL_CAP_ITEM, LEVEL_CAP_ITEMS, LEVEL_CAP_START, LEVEL_CAP_STEP, MAX_TIERS, Figure, SkylandersGiantsItem,
@@ -117,19 +118,11 @@ class SkylandersGiantsWorld(World):
         chosen = [giant] + [f for f in picks if f]
         candidates = [f for f in self.pool_figures if f.kind == "skylander" and f.giants_release
                       and not f.giant and not f.is_variant and f not in chosen]
-        # Random (0.0.12), not matched to Chapter 1's zones: any start that clears at least one chapter
-        # open from the beginning. Every pickup needs all of its chapter's zones in logic, so a start
-        # that clears none leaves only Complete locations early, and fill fails.
-        open_early = [c for c in STORY if self._open_at_start(c)]
-        free = [k for k, figure in enumerate(picks) if figure is None]
-        for _attempt in range(200):
-            for k in free:
-                picks[k] = None
-            for k in free:
+        # Fully random (0.0.12): only pickups behind a gate need its element (PICKUP_NEEDS), so every
+        # start has pickups it can reach in Chapter 1.
+        for k, figure in enumerate(picks):
+            if figure is None:
                 picks[k] = self.random.choice([f for f in candidates if f not in picks])
-            covered = {f.element for f in chosen} | {f.element for f in picks if f}
-            if any(set(c.zones) <= covered for c in open_early):
-                break
         self.starting_figures = [giant] + picks  # type: ignore[list-item]
 
     # Regions and locations -----------------------------------------------------------------------
@@ -156,19 +149,6 @@ class SkylandersGiantsWorld(World):
                 rule = rule & Has(LEVEL_CAP_ITEM, needed)
         return rule
 
-    def _open_at_start(self, c: Chapter) -> bool:
-        """Whether a story chapter is open before any item: Chapter 1, Chapter 2 when chapter unlocks are
-        on (its unlock is an early item), and with the level cap only chapters that need no increase."""
-        if c.number == 1:
-            return True
-        if self.options.chapter_unlocks and c.number > 2:
-            return False
-        if self.options.level_cap:
-            cap = min(15, LEVEL_CAP_START + LEVEL_CAP_STEP * ((c.number - 1) // 3))
-            if cap > LEVEL_CAP_START:
-                return False
-        return True
-
     def full_clear_rule(self, c: Chapter) -> Rule:
         """Until each pickup's area is mapped, every pickup beyond the main path conservatively needs
         every elemental zone of its chapter and a Giant (Feats of Strength). Always in logic."""
@@ -176,6 +156,28 @@ class SkylandersGiantsWorld(World):
         for element in c.zones:
             rule = rule & self.element_rule(element)
         return rule & self.giant_rule()
+
+    def _need_rule(self, needs: tuple[str, ...]) -> Rule:
+        rule: Rule = True_()
+        for need in needs:
+            rule = rule & (self.giant_rule() if need == "Giant" else self.element_rule(need))
+        return rule
+
+    def pickup_rules(self, c: Chapter, kind: str, names: list[str]) -> list[Rule]:
+        """Rules for a chapter's pickups of one kind. A mapped kind needs only what its pickups lie
+        behind; the k-th of a counted kind needs any k of them. Unmapped kinds keep full_clear_rule."""
+        mapped = PICKUP_NEEDS.get(c.name, {}).get(kind)
+        if mapped is None:
+            return [self.full_clear_rule(c)] * len(names)
+        each = [self._need_rule(needs) for needs in mapped]
+        # The wiki lists 4 chests where the disc scan placed 3 (Junkyard Isles, Rumbletown): one listed
+        # pickup may not exist, so the k-th needs any k + 1 of them.
+        extra = max(0, len(mapped) - len(names))
+        rules: list[Rule] = []
+        for k in range(1, len(names) + 1):
+            options = [And(*group) if len(group) > 1 else group[0] for group in combinations(each, k + extra)]
+            rules.append(options[0] if len(options) == 1 else Or(*options))
+        return rules
 
     def _add(self, region: Region, name: str, rule: Rule | None = None) -> SkylandersGiantsLocation:
         location = SkylandersGiantsLocation(self.player, name, LOCATION_NAME_TO_ID[name], region)
@@ -196,16 +198,15 @@ class SkylandersGiantsWorld(World):
             self.multiworld.regions.append(region)
             self.create_entrance(hub, region, self.chapter_rule(c))
             kinds = chapter_locations(c)
-            clear = self.full_clear_rule(c)
             for name in kinds["complete"]:
                 self._add(region, name)
             kinds["hat"] = kinds["hat"][:c.hats]
             for kind in ("soul_gem", "legendary_treasure", "story_scroll", "winged_sapphire", "luck_o_tron", "hat"):
-                for name in kinds[kind]:
-                    self._add(region, name, clear)
+                for name, rule in zip(kinds[kind], self.pickup_rules(c, kind, kinds[kind])):
+                    self._add(region, name, rule)
             if o.chestsanity:
-                for name in kinds["chest"]:
-                    self._add(region, name, clear)
+                for name, rule in zip(kinds["chest"], self.pickup_rules(c, "chest", kinds["chest"])):
+                    self._add(region, name, rule)
             if o.areasanity:
                 zones: Rule = True_()
                 for element in c.zones:
