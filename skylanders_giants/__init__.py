@@ -5,6 +5,7 @@ Skylanders Giants Client (client.py, in the Archipelago Launcher) connects it to
 files in the game's Archipelago folder. See docs/setup_en.md.
 """
 import json
+import logging
 from importlib import resources
 from itertools import combinations
 from typing import Any, ClassVar
@@ -26,7 +27,7 @@ from .locations import (
     ARENA_LOCATIONS, HEROIC_LOCATIONS, HUB, HUB_SKYSTONES_LOCATIONS, LOCATION_NAME_TO_ID, SkylandersGiantsLocation,
     chapter_locations, upgrade_locations,
 )
-from .options import GIANTS, SkylandersGiantsOptions, option_groups
+from .options import GIANTS, NOT_IN_GAME_OFF, SkylandersGiantsOptions, option_groups
 
 VICTORY = "Victory"
 # One source for the version: the manifest the Launcher reads.
@@ -72,8 +73,17 @@ class SkylandersGiantsWorld(World):
 
     # Generation ----------------------------------------------------------------------------------
 
+    # Tests turn this on to keep the logic of the options the game doesn't have yet covered.
+    allow_not_in_game: ClassVar[bool] = False
+
     def generate_early(self) -> None:
         o = self.options
+        if not self.allow_not_in_game:
+            for name, off in NOT_IN_GAME_OFF.items():
+                option = getattr(o, name)
+                if option.value != off:
+                    logging.warning(f"{self.player_name}: {name} isn't in GiantsRecomp yet; turned off.")
+                    option.value = off
         all_compatible = o.figure_pool == o.figure_pool.option_all_compatible
         self.pool_figures = [
             f for f in FIGURES
@@ -354,8 +364,8 @@ class SkylandersGiantsWorld(World):
         if len(required) > open_slots - excluded:
             raise OptionError(
                 f"{self.player_name}: {len(required)} required items but only {open_slots - excluded} locations "
-                f"that can hold them. Turn on more sanities (chests, Skystones, heroic, arena, upgrades) or a "
-                f"smaller figure pool.")
+                f"that can hold them. Turn on Chestsanity, Achievementsanity or Traced Hats, or use a smaller "
+                f"figure pool or no Variants.")
         room = open_slots - excluded - len(required)
         if len(optional) > room:
             # Upgrades first, then hats and treasures: drop from the end, keep the start of each chain.
