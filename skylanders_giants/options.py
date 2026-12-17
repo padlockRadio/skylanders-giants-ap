@@ -158,14 +158,6 @@ class HiddenDeathLink(DeathLink):
     visibility = NOT_IN_GAME_YET
 
 
-class TracedHats(Toggle):
-    """12 more hats as checks: the second hat of Rumbletown, Cutthroat Carnival, Drill-X's Big Rig,
-    Molekin Mountain, The Oracle, Lost City of Arkus, Bringing Order to Chaos!, Empire of Ice, Pirate Seas
-    and Darklight Crypt, and the second and third of Time of the Giants. The game itself doesn't report
-    these yet: the client reads them from the game's log, so they need `archipelago_script_trace = true`
-    in giantsrecomp.toml and the client told where the game's logs folder is (/logs)."""
-    display_name = "Traced Hats"
-
 
 class SandboxedFigures(DefaultOnToggle):
     """No figure, physical or digital, ever has data written back. Each world keeps its own copy of
@@ -204,7 +196,6 @@ class SkylandersGiantsOptions(PerGameCommonOptions):
     arenasanity: Arenasanity
     stonesanity: Stonesanity
     achievementsanity: Achievementsanity
-    traced_hats: TracedHats
     sandboxed_figures: SandboxedFigures
     sandbox_start: SandboxStart
     death_link: HiddenDeathLink
@@ -213,7 +204,7 @@ class SkylandersGiantsOptions(PerGameCommonOptions):
 option_groups = [
     OptionGroup("Figures", [FigurePool, Variants, StartingGiant, StartingSkylander1, StartingSkylander2]),
     OptionGroup("Progression", [ChapterUnlocks, LevelCap, GoldXpBoosts]),
-    OptionGroup("Sanities", [Chestsanity, Achievementsanity, TracedHats]),
+    OptionGroup("Sanities", [Chestsanity, Achievementsanity]),
 ]
 
 # The option names of NOT_IN_GAME_YET, and the value generation sets them to.

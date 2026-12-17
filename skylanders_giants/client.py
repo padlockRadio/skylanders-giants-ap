@@ -21,7 +21,6 @@ from __future__ import annotations
 
 import asyncio
 import os
-import re
 import sys
 import time
 from pathlib import Path
@@ -32,7 +31,7 @@ from CommonClient import ClientCommandProcessor, CommonContext, get_base_parser,
 from NetUtils import ClientStatus, NetworkItem
 
 from . import mod_install
-from .data.levels import HATS_BEFORE_0_0_9, PACKS, STORY
+from .data.levels import PACKS, STORY
 from .items import GAME, legendary_treasure_item
 
 GAME_FOLDER = ("Skylanders", "Giants", "Archipelago")
@@ -42,11 +41,6 @@ FINAL_COMPLETE = f"{STORY[-1].name}: Complete"
 LOGS_SETTING = "logs_folder.txt"  # in the game's Archipelago folder: where the game writes its logs
 GAME_SETTING = "game_folder.txt"  # in the game's Archipelago folder: where giantsrecompiled.exe is
 
-# Traced Hats: the game's log lines (with archipelago_script_trace on) that this client reads.
-LOG_TIME = re.compile(r"^\[([0-9-]+ [0-9:.]+)\]")
-LOG_SLOT_FOLDER = re.compile(r"Archipelago: slot folder .*[\\/]([^\\/,]+), ")
-LOG_LEVEL = re.compile(r"AP trace: use \"[^\"]*\" in (\S+)")
-LOG_HAT_PICKUP = 'value "collected" of "Save - Collection Get/Set - Hat Collectable" = literal 1'
 
 
 def documents_folder() -> Path:
@@ -129,7 +123,7 @@ class SkylandersGiantsCommandProcessor(ClientCommandProcessor):
         return True
 
     def _cmd_logs(self, folder: str = "") -> bool:
-        """Sets the game's logs folder (next to GiantsRecomp's exe), for Traced Hats; without one, shows it."""
+        """Sets the game's logs folder (next to GiantsRecomp's exe), for reading the game's memory; without one, shows it."""
         if isinstance(self.ctx, SkylandersGiantsContext):
             if folder:
                 self.ctx.set_logs_folder(Path(folder.strip('"')))
@@ -178,7 +172,6 @@ class SkylandersGiantsContext(CommonContext):
                 pass
         if not self.logs_folder and self.game_folder:
             self.logs_folder = self.game_folder / "logs"  # GiantsRecomp writes its logs next to its exe
-        self.hat_reader = TracedHatReader()
         self.install_mod(quiet=True)
         self.slot_folder: Path | None = None
         self.slot_data: dict[str, Any] = {}
@@ -204,11 +197,6 @@ class SkylandersGiantsContext(CommonContext):
             self.sent_checks.clear()
             self.checks_size = -1
             self.goal_sent = False
-            self.hat_reader = TracedHatReader(self.slot_folder)
-            if self.slot_data.get("traced_hats") and not self.logs_folder:
-                logger.warning("Traced Hats is on: tell me the game's logs folder with /logs <folder> (the logs "
-                               "folder next to GiantsRecomp's exe), and set archipelago_script_trace = true in "
-                               "mods\\archipelago.toml.")
             self.write_session(connected=True)
             self.write_items()
             locations = sorted(self.missing_locations | self.checked_locations)
@@ -379,13 +367,6 @@ class SkylandersGiantsContext(CommonContext):
         finally:
             memory.process.close()
 
-    def traced_hat_checks(self) -> set[int]:
-        """Traced Hats: the hat locations the game's log shows were picked up but the game can't report."""
-        if not self.slot_data.get("traced_hats") or not self.logs_folder:
-            return set()
-        ids = self.location_names_to_id()
-        return {ids[name] for name in self.hat_reader.read(self.logs_folder) if name in ids}
-
     def game_fields(self) -> dict[str, str]:
         """game.txt, which the game writes once a second while it runs."""
         try:
@@ -431,7 +412,7 @@ class SkylandersGiantsContext(CommonContext):
         while not self.exit_event.is_set():
             self.check_game()
             if self.server and self.server.socket and self.slot_folder:
-                found = (self.read_checks() | self.traced_hat_checks()) & self.server_locations
+                found = (self.read_checks()) & self.server_locations
                 new = found - self.sent_checks - self.checked_locations
                 if new:
                     await self.check_locations(new)
@@ -469,84 +450,6 @@ class SkylandersGiantsContext(CommonContext):
         return ui
 
 
-class TracedHatReader:
-    """Hat pickups from GiantsRecomp's log (archipelago_script_trace on): the "collected" 1 of "Save -
-    Collection Get/Set - Hat Collectable", in the level of the trace's last "use ... in <level>" line,
-    counted only after the game logged this slot's folder. The game reports a chapter's first hats
-    itself (as many as APWorld 0.0.8 had); the k-th pickup in a chapter is "<chapter>: Hat k", so this
-    reports only those past the game's own. Pickups found are kept in the slot's traced_hats.txt, so a
-    log deleted later doesn't lose them."""
-
-    def __init__(self, slot_folder: Path | None = None) -> None:
-        self.slot_folder = slot_folder
-        self.offsets: dict[str, int] = {}
-        self.state: dict[str, tuple[bool, str]] = {}  # per log file: this slot's folder?, the level
-        self.pickups: set[tuple[str, str]] = set()  # (timestamp, level)
-        self.kept = slot_folder / "traced_hats.txt" if slot_folder else None
-        if self.kept:
-            try:
-                for line in self.kept.read_text(encoding="utf-8").splitlines():
-                    parts = line.split("\t")
-                    if len(parts) == 2:
-                        self.pickups.add((parts[0], parts[1]))
-            except OSError:
-                pass
-
-    def read(self, logs: Path) -> list[str]:
-        """The hat locations to report, after reading what the logs gained since the last call."""
-        if not self.slot_folder:
-            return []
-        try:
-            files = sorted(p for p in logs.glob("*.log") if p.is_file())
-        except OSError:
-            return []
-        new = []
-        for path in files:
-            new += self._read_file(path)
-        if new and self.kept:
-            with self.kept.open("a", encoding="utf-8", newline="\n") as f:
-                f.writelines(f"{t}\t{lvl}\n" for t, lvl in new)
-        return self.locations()
-
-    def _read_file(self, path: Path) -> list[tuple[str, str]]:
-        try:
-            size = path.stat().st_size
-            start = self.offsets.get(path.name, 0)
-            if size < start:  # a new log under an old name
-                start = 0
-                self.state.pop(path.name, None)
-            if size == start:
-                return []
-            with path.open("rb") as f:
-                f.seek(start)
-                data = f.read(size - start)
-        except OSError:
-            return []
-        end = data.rfind(b"\n") + 1  # only whole lines; the rest next time
-        self.offsets[path.name] = start + end
-        ours, level = self.state.get(path.name, (False, ""))
-        found = []
-        for line in data[:end].decode("utf-8", errors="replace").splitlines():
-            if m := LOG_SLOT_FOLDER.search(line):
-                ours = m.group(1) == self.slot_folder.name
-            elif m := LOG_LEVEL.search(line):
-                level = m.group(1)
-            elif LOG_HAT_PICKUP in line and ours and level:
-                t = LOG_TIME.match(line)
-                pickup = (t.group(1) if t else f"{path.name}:{start}", level)
-                if pickup not in self.pickups:
-                    self.pickups.add(pickup)
-                    found.append(pickup)
-        self.state[path.name] = (ours, level)
-        return found
-
-    def locations(self) -> list[str]:
-        names = []
-        for c in STORY + PACKS:
-            count = sum(1 for _, level in self.pickups if level == c.level)
-            names += [f"{c.name}: Hat {k}" for k in range(HATS_BEFORE_0_0_9[c.level] + 1, min(count, c.hats) + 1)]
-        return names
-
 
 def launch(*args: str) -> None:
     async def main(parsed) -> None:
@@ -569,7 +472,7 @@ def launch(*args: str) -> None:
     parser.add_argument("--folder", default=None,
                         help="The game's Archipelago folder (default: Documents\\Skylanders\\Giants\\Archipelago).")
     parser.add_argument("--logs", default=None,
-                        help="GiantsRecomp's logs folder (next to its exe), for Traced Hats; remembered.")
+                        help="GiantsRecomp's logs folder (next to its exe), for reading the game's memory; remembered.")
     parser.add_argument("--game", default=None,
                         help="GiantsRecomp's folder (with giantsrecompiled.exe), for archipelago.dll; remembered.")
     parser.add_argument("url", nargs="?", help="Archipelago connection url")

@@ -21,9 +21,9 @@ number of Legendary Treasures.
 ## Which locations are checks?
 
 Always: finishing each chapter, Soul Gems, Legendary Treasures, story scrolls, Winged Sapphires,
-Luck-O-Tron wheels and the hats the game reports (29). As options: treasure chests, the game's 45
-achievements (the ones that take skill, luck or a long grind only ever hold filler), and the other 12
-hats (Traced Hats, read from the game's log by the client).
+Luck-O-Tron wheels and all 41 hats (three in Chapter 1, two in every other chapter). As options:
+treasure chests and the game's 45 achievements (the ones that take skill, luck or a long grind only
+ever hold filler).
 
 Not yet, because the game can't report them: Skystones players, Heroic Challenges, Brock's Arena
 challenges and upgrades bought from Persephone.
