@@ -74,6 +74,15 @@ std::filesystem::path UserDataFolder() {
   return std::filesystem::path(std::u8string(utf8.begin(), utf8.end()));
 }
 
+std::string GameFolderUtf8() {
+  const GiantsModHost* host = Host();
+  if (!host || !host->mod_folder) return {};
+  const std::string utf8 = host->mod_folder;
+  const std::u8string parent =
+      std::filesystem::path(std::u8string(utf8.begin(), utf8.end())).parent_path().u8string();
+  return std::string(parent.begin(), parent.end());
+}
+
 BoolSetting::BoolSetting(const char* name, bool default_value) : name_(name), value_(default_value) {
   Settings().push_back(this);
 }

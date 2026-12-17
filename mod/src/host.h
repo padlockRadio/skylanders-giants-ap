@@ -40,6 +40,9 @@ std::string CurrentLevel();
 // The game's data folder (Documents\Skylanders\Giants or where Core of Light put it).
 std::filesystem::path UserDataFolder();
 
+// The folder giantsrecompiled.exe is in (the mods folder's parent), UTF-8; "" before GiantsModInit.
+std::string GameFolderUtf8();
+
 // Big-endian guest values, as on the Xbox 360.
 template <class T>
 T LoadBE(const void* p) {

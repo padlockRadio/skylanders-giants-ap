@@ -6,8 +6,10 @@ version: what the game reports as checks is still being confirmed in play (see "
 ## Requirements
 
 - Your own Skylanders Giants Xbox 360 disc (North American release; the port checks `default.xex`).
-- [GiantsRecomp with Archipelago support](https://github.com/padlockRadio/GiantsRecomp) (branch
-  `archipelago`), built as its README describes.
+- [GiantsRecomp](https://github.com/padlockRadio/GiantsRecomp) (branch `archipelago`, which loads
+  code mods), built as its README describes. The Archipelago part is not built into the game: it is
+  `archipelago.dll`, which comes inside the APWorld and which the client puts into the game's `mods`
+  folder for you.
 - [Archipelago](https://github.com/ArchipelagoMW/Archipelago/releases) 0.6.9 or newer.
 
 ## Generating a seed
@@ -18,10 +20,12 @@ version: what the game reports as checks is still being confirmed in play (see "
 
 ## Playing
 
-1. In GiantsRecomp's settings file (`giantsrecomp.toml`), under `[Archipelago]`, set
-   `archipelago = true`.
-2. Open the Archipelago Launcher and start **Skylanders Giants Client**. Connect to the room with
-   your slot name, as with any client.
+1. Open the Archipelago Launcher and start **Skylanders Giants Client**. It finds GiantsRecomp in
+   the folder its setup installs to and copies `archipelago.dll` into its `mods` folder. If you put
+   the game elsewhere, tell the client once with `/install <folder>` (the folder with
+   `giantsrecompiled.exe`). After an APWorld update it copies the new DLL the same way; if the game
+   is running then, it waits until the game is closed.
+2. Connect to the room with your slot name, as with any client.
 3. Start the game. The client says "Game connected" when it sees the game (and "Game disconnected"
    when the game closes); `/game` shows it at any time. Keep the client open while you play.
 
@@ -51,9 +55,10 @@ Every chapter has two hats (Chapter 1 has three), but the game only reports the 
 about. The **Traced Hats** option adds the other 12 as checks. The client reads them from the game's
 log, so it needs two things:
 
-1. In `giantsrecomp.toml`, set `archipelago_script_trace = true`.
-2. Tell the client where the game writes its logs, once: `/logs <folder>`, the `logs` folder next to
-   GiantsRecomp's exe (or start it with `--logs <folder>`). It remembers the folder.
+1. In `mods\archipelago.toml` next to the game's exe (make it if it isn't there), set
+   `archipelago_script_trace = true`.
+2. The client reads the `logs` folder next to GiantsRecomp's exe once it knows where the game is.
+   For logs elsewhere, tell it once with `/logs <folder>` (or start it with `--logs <folder>`).
 
 Leave the option off unless both are set up: those 12 hats would otherwise never send, and could hold
 something you need. Known limit: Traced Hats aren't marked collected in the game, so one can appear

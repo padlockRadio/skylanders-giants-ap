@@ -384,7 +384,8 @@ void PollScouts() {
 
 // game.txt beside session.txt: the game's heartbeat for the client ("running" 1 and the time in
 // Unix milliseconds, once a second; "running" 0 when the game closes), so the client can say whether
-// the game is there.
+// the game is there, and "game", the folder giantsrecompiled.exe is in, so the client knows where to
+// put a newer archipelago.dll.
 void WriteHeartbeat(bool running) {
   const auto now_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
                           std::chrono::system_clock::now().time_since_epoch()).count();
@@ -398,7 +399,8 @@ void WriteHeartbeat(bool running) {
   const fs::path temp = g->base / "game.txt.tmp";
   {
     std::ofstream out(temp, std::ios::binary | std::ios::trunc);
-    out << "running\t" << (running ? 1 : 0) << "\nheartbeat\t" << now_ms << "\nfolder\t" << folder << "\n";
+    out << "running\t" << (running ? 1 : 0) << "\nheartbeat\t" << now_ms << "\nfolder\t" << folder << "\ngame\t"
+        << GameFolderUtf8() << "\n";
     if (!out) return;
   }
   fs::rename(temp, g->base / "game.txt", ec);
