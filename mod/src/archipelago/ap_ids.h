@@ -1796,6 +1796,9 @@ struct HatId {
 // Each hat item's hat id (levels.py HAT_IDS); the first entry is a placeholder.
 inline constexpr HatId kHatIds[] = {
     {0, ""},
+    {83, "Hat (Time of the Giants #1)"},
+    {65, "Hat (Time of the Giants #2)"},
+    {54, "Hat (Time of the Giants #3)"},
 };
 
 }  // namespace giantsrecomp::ap

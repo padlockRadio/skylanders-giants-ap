@@ -131,4 +131,7 @@ PICKUP_NEEDS: dict[str, dict[str, tuple[tuple[str, ...], ...]]] = {
 # locations fill in opening order). The game side answers the hat menu and Hat Cap from it, so a
 # received hat counts before its box is opened. Filled in as the ids are read; a chapter missing here
 # falls back to the boxes opened in the slot (pickups.txt).
-HAT_IDS: dict[str, tuple[int, ...]] = {}
+HAT_IDS: dict[str, tuple[int, ...]] = {
+    # Play tests 2026-12-17 (pickups.txt of two slots): the three boxes of Level_213_Tutotial.
+    "Time of the Giants": (83, 65, 54),
+}
