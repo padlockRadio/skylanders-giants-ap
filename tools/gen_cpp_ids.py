@@ -1,7 +1,7 @@
-"""Writes the APWorld's location and item ids as a C++ header for the game side (GiantsRecomp's
-src/archipelago/ap_ids.h), so both sides use the same numbers.
+"""Writes the APWorld's location and item ids as a C++ header for the game side (the mod's
+mod/src/archipelago/ap_ids.h), so both sides use the same numbers.
 
-    python tools/gen_cpp_ids.py <path to Archipelago core> <out header>
+    python tools/gen_cpp_ids.py <path to Archipelago core> mod/src/archipelago/ap_ids.h
 """
 import sys
 from pathlib import Path

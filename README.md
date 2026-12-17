@@ -6,6 +6,7 @@ of [GiantsRecomp](https://github.com/padlockRadio/GiantsRecomp), the native Wind
 **Version 0.0.9:** the APWorld generates seeds, and the Skylanders Giants Client links GiantsRecomp (branch `archipelago`) to a room: checks go out, items come in and pop up in the game, figures stay locked until their item arrives. Being tested in play.
 
 - `skylanders_giants/`: the world (copy or symlink into Archipelago's `worlds/`, or zip as `.apworld`)
+- `mod/`: `archipelago.dll`, the game side: a code mod GiantsRecomp loads from its `mods` folder ([mod/README.md](mod/README.md))
 - `tools/gen_figures.py`: builds `data/figures.json` from skylanders-portal's figure catalog
 - `tools/fuzz.py`: generates many seeds with random options (solo or multiworld) and reports what fails
 - `tools/disc/`: read-only scans of your own disc that produced the check counts
