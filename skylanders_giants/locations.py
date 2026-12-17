@@ -27,9 +27,6 @@ def chapter_locations(c: Chapter) -> dict[str, list[str]]:
         "hat": [f"{n}: Hat {k}" for k in range(1, c.hats + 1)],
         "chest": [f"{n}: Chest {k}" for k in range(1, c.chests + 1)],
         "skystones": [f"{n}: Skystones Player {k}" for k in range(1, c.skystones + 1)],
-        # Areasanity (0.0.12): entering each elemental zone. The game names an area by its index, not
-        # its element, so a chapter's areas fill in the order they are entered.
-        "area": [f"{n}: Elemental Area {k}" for k in range(1, len(c.zones) + 1)],
     }
 
 
@@ -48,8 +45,7 @@ def _all_location_names() -> list[str]:
     late = [f"{c.name}: Hat {k}" for c in STORY + PACKS for k in late_hats(c)]
     for c in STORY + PACKS:
         for key, kind in chapter_locations(c).items():
-            if key != "area":  # 0.0.12, appended below
-                names += [n for n in kind if n not in late]
+            names += [n for n in kind if n not in late]
     names += HUB_SKYSTONES_LOCATIONS + HEROIC_LOCATIONS + ARENA_LOCATIONS
     names += ACHIEVEMENT_LOCATIONS
     for ch in CHARACTERS:
@@ -58,7 +54,6 @@ def _all_location_names() -> list[str]:
         if f.kind == "skylander":
             names += upgrade_locations(f.name, upgrade_slots([f]))
     names += late  # hats found in 0.0.9: last, so no earlier id moves
-    names += [n for c in STORY + PACKS for n in chapter_locations(c)["area"]]  # 0.0.12
     return list(dict.fromkeys(names))
 
 

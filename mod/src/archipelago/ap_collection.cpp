@@ -40,7 +40,7 @@ namespace giantsrecomp::ap {
 namespace {
 
 enum Kind : uint8_t {
-  kUnknown = 0, kNone, kHat, kStoryScroll, kWingedSapphire, kLegendaryTreasure, kLuckOTron, kSoulGem, kArea, kHatWorn
+  kUnknown = 0, kNone, kHat, kStoryScroll, kWingedSapphire, kLegendaryTreasure, kLuckOTron, kSoulGem, kHatWorn
 };
 
 bool GuestHeap(uint32_t a) { return a >= 0x40000000u && a <= 0xBFFFFF00u; }
@@ -52,11 +52,6 @@ std::string_view NameAt(const uint8_t* base, uint32_t name) {
 }
 
 Kind KindOfMacro(std::string_view name) {
-  // Areasanity (0.0.12): the elemental zone HUD shown on entering a zone, with the zone's element
-  // ("Clear Elemental Zone UI", its specialization for leaving, has a name of its own). Play test
-  // 2026-12-17: "Save - Completion Get/Set Level Area Found" counts every named area of a level (its
-  // area title pop-ups), not only the elemental zones, so it is no longer used.
-  if (name == "MainUI - Show Elemental Zone UI") return kArea;
   // Hat Cap (0.0.12): the hat a Skylander wears when it joins, from its figure ("input hat index").
   if (name == "Minion - Hat - Equip Minion Hat In Startup") return kHatWorn;
   constexpr std::string_view kPrefix = "Save - Collection Get/Set - ";
@@ -189,14 +184,12 @@ void CollectionParameterValue(uint8_t* base, uint32_t param, uint32_t value) {
   if (!Enabled() || !GuestHeap(param) || !GuestHeap(value)) return;
   static constexpr char kCollected[] = "collected";
   static constexpr char kHatId[] = "hat id";
-  static constexpr char kElement[] = "element";
   static constexpr char kHatIndex[] = "input hat index";
   const uint32_t name = LoadBE<uint32_t>(base + param + 0x1C) & ~1u;
   if (!GuestHeap(name)) return;
   Role role = kNoRole;
   if (base[name] == 'c' && std::memcmp(base + name, kCollected, sizeof(kCollected)) == 0) role = kRoleCollected;
   if (base[name] == 'h' && std::memcmp(base + name, kHatId, sizeof(kHatId)) == 0) role = kRoleId;
-  if (base[name] == 'e' && std::memcmp(base + name, kElement, sizeof(kElement)) == 0) role = kRoleId;
   if (base[name] == 'i' && std::memcmp(base + name, kHatIndex, sizeof(kHatIndex)) == 0) role = kRoleId;
   if (role == kNoRole) return;
   const uint32_t macro = LoadBE<uint32_t>(base + param + 0x38);
@@ -204,7 +197,7 @@ void CollectionParameterValue(uint8_t* base, uint32_t param, uint32_t value) {
   const Kind kind = KindOfDefinition(base, macro);
   if (kind == kNone || kind == kUnknown) return;
   if (role == kRoleId) {
-    if (kind == kArea || kind == kHatWorn) {
+    if (kind == kHatWorn) {
       g_pending = {kind, role};  // its value, evaluated, comes to CollectionValueStored
       return;
     }
@@ -227,22 +220,6 @@ void CollectionParameterValue(uint8_t* base, uint32_t param, uint32_t value) {
 }
 
 namespace {
-
-// Areasanity: a chapter's elemental zones fill "Elemental Area 1, 2..." in the order first entered.
-// Each zone is known by its element: the first entry of an element in a level is kept with the
-// pickups (as id 1000 + element), so entering the same zone again, in this run or a later one, sends
-// nothing new.
-void ElementalZoneEntered(int32_t element) {
-  if (element <= 0) return;
-  const std::string level = CurrentLevel();
-  const Chapter* c = ChapterOfLevel(level);
-  if (!c) return;
-  if (!PickupLocation(level, 1000 + element).empty()) return;
-  const std::string location = NextOf(c->name, "Elemental Area", 8);
-  if (location.empty()) return;
-  RememberPickup(level, 1000 + element, location);
-  REXLOG_INFO("Archipelago: elemental zone {} entered in {}: \"{}\"", element, level, location);
-}
 
 // The hat item a hat location gives ("Time of the Giants: Hat 1" -> "Hat (Time of the Giants #1)").
 std::string HatItemOf(const std::string& location) {
@@ -291,10 +268,6 @@ void CollectionValueStored(uint8_t* base, uint32_t cell, uint32_t type, uint32_t
   const uint32_t int_type = LoadBE<uint32_t>(base + 0x826721D8u);
   if (type != int_type) return;
   const int32_t value = int32_t(LoadBE<uint32_t>(base + cell));
-  if (pending.kind == kArea) {
-    ElementalZoneEntered(value);
-    return;
-  }
   if (pending.kind == kHatWorn) {
     if (value > 0 && HatCapOn() && !HatIdReceived(value)) {
       StoreBE<uint32_t>(base + cell, 0u);

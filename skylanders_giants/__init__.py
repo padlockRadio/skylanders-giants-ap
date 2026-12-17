@@ -207,12 +207,6 @@ class SkylandersGiantsWorld(World):
             if o.chestsanity:
                 for name, rule in zip(kinds["chest"], self.pickup_rules(c, "chest", kinds["chest"])):
                     self._add(region, name, rule)
-            if o.areasanity:
-                zones: Rule = True_()
-                for element in c.zones:
-                    zones = zones & self.element_rule(element)
-                for name in kinds["area"]:
-                    self._add(region, name, zones)
             if o.stonesanity:
                 for name in kinds["skystones"]:
                     self._add(region, name)
@@ -418,7 +412,7 @@ class SkylandersGiantsWorld(World):
             "pool_figures": [f.name for f in self.pool_figures],
             **self.options.as_dict(
                 "goal", "legendary_treasures_needed", "figure_pool", "variants", "hat_cap", "level_cap",
-                "upgradesanity", "upgrade_progression", "gold_xp_boosts", "chestsanity", "areasanity", "heroicsanity", "arenasanity", "stonesanity",
+                "upgradesanity", "upgrade_progression", "gold_xp_boosts", "chestsanity", "heroicsanity", "arenasanity", "stonesanity",
                 "sandboxed_figures", "sandbox_start", "death_link",
             ),
         }

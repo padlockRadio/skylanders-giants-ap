@@ -25,9 +25,8 @@ number of Legendary Treasures.
 
 Always: finishing each chapter, Soul Gems, Legendary Treasures, story scrolls, Winged Sapphires,
 Luck-O-Tron wheels and all 41 hats (three in Chapter 1, two in every other chapter). As options:
-treasure chests, the game's 45 achievements (the ones that take skill, luck or a long grind only
-ever hold filler), and with Areasanity, entering each elemental zone (a chapter's areas count in the
-order you enter them; not yet confirmed in play).
+treasure chests and the game's 45 achievements (the ones that take skill, luck or a long grind only
+ever hold filler).
 
 Not yet, because the game can't report them: Skystones players, Heroic Challenges, Brock's Arena
 challenges and upgrades bought from Persephone.
