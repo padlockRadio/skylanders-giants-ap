@@ -31,6 +31,7 @@ import Utils
 from CommonClient import ClientCommandProcessor, CommonContext, get_base_parser, gui_enabled, logger, server_loop
 from NetUtils import ClientStatus, NetworkItem
 
+from . import mod_install
 from .data.levels import HATS_BEFORE_0_0_9, PACKS, STORY
 from .items import GAME, legendary_treasure_item
 
@@ -39,6 +40,7 @@ POLL_SECONDS = 0.5
 GAME_TIMEOUT_SECONDS = 5  # the game writes game.txt once a second while it runs
 FINAL_COMPLETE = f"{STORY[-1].name}: Complete"
 LOGS_SETTING = "logs_folder.txt"  # in the game's Archipelago folder: where the game writes its logs
+GAME_SETTING = "game_folder.txt"  # in the game's Archipelago folder: where giantsrecompiled.exe is
 
 # Traced Hats: the game's log lines (with archipelago_script_trace on) that this client reads.
 LOG_TIME = re.compile(r"^\[([0-9-]+ [0-9:.]+)\]")
@@ -118,6 +120,14 @@ class SkylandersGiantsCommandProcessor(ClientCommandProcessor):
             logger.info(f"Game {'connected' if connected else 'not connected'}" + (f" (slot folder {folder})" if folder else ""))
         return True
 
+    def _cmd_install(self, folder: str = "") -> bool:
+        """Puts archipelago.dll into GiantsRecomp's mods folder: /install <GiantsRecomp folder>, or again where it was."""
+        if isinstance(self.ctx, SkylandersGiantsContext):
+            if folder:
+                self.ctx.set_game_folder(Path(folder.strip('"')))
+            self.ctx.install_mod(quiet=False)
+        return True
+
     def _cmd_logs(self, folder: str = "") -> bool:
         """Sets the game's logs folder (next to GiantsRecomp's exe), for Traced Hats; without one, shows it."""
         if isinstance(self.ctx, SkylandersGiantsContext):
@@ -142,9 +152,15 @@ class SkylandersGiantsContext(CommonContext):
     want_slot_data = True
 
     def __init__(self, server_address: str | None, password: str | None, folder: str | None = None,
-                 logs: str | None = None) -> None:
+                 logs: str | None = None, game: str | None = None) -> None:
         super().__init__(server_address, password)
         self.base = Path(folder) if folder else documents_folder().joinpath(*GAME_FOLDER)
+        self.game_folder: Path | None = None
+        self.mod_waiting = False  # the game held an older DLL: copy it once the game is closed
+        if game:
+            self.set_game_folder(Path(game))
+        else:
+            self.game_folder = self.saved_game_folder()
         self.logs_folder: Path | None = None
         if logs:
             self.set_logs_folder(Path(logs))
@@ -154,7 +170,10 @@ class SkylandersGiantsContext(CommonContext):
                 self.logs_folder = Path(saved) if saved else None
             except OSError:
                 pass
+        if not self.logs_folder and self.game_folder:
+            self.logs_folder = self.game_folder / "logs"  # GiantsRecomp writes its logs next to its exe
         self.hat_reader = TracedHatReader()
+        self.install_mod(quiet=True)
         self.slot_folder: Path | None = None
         self.slot_data: dict[str, Any] = {}
         self.sent_checks: set[int] = set()
@@ -183,7 +202,7 @@ class SkylandersGiantsContext(CommonContext):
             if self.slot_data.get("traced_hats") and not self.logs_folder:
                 logger.warning("Traced Hats is on: tell me the game's logs folder with /logs <folder> (the logs "
                                "folder next to GiantsRecomp's exe), and set archipelago_script_trace = true in "
-                               "giantsrecomp.toml.")
+                               "mods\\archipelago.toml.")
             self.write_session(connected=True)
             self.write_items()
             locations = sorted(self.missing_locations | self.checked_locations)
@@ -279,6 +298,53 @@ class SkylandersGiantsContext(CommonContext):
                 found.add(int(first))
         return found
 
+    # The mod (archipelago.dll in GiantsRecomp's mods folder) -------------------------------------------
+
+    def saved_game_folder(self) -> Path | None:
+        """Where GiantsRecomp is: as set before, else as the game last said (game.txt), else its default install."""
+        try:
+            saved = (self.base / GAME_SETTING).read_text(encoding="utf-8").strip()
+            if saved:
+                return Path(saved)
+        except OSError:
+            pass
+        reported = self.game_fields().get("game", "")
+        if reported and mod_install.is_game_folder(Path(reported)):
+            return Path(reported)
+        return mod_install.find_game_folder()
+
+    def set_game_folder(self, folder: Path) -> None:
+        self.game_folder = folder
+        write_whole(self.base / GAME_SETTING, str(folder) + "\n")
+        if not mod_install.is_game_folder(folder):
+            logger.warning(f"{folder} has no {mod_install.GAME_EXE}.")
+
+    def install_mod(self, quiet: bool) -> None:
+        """Copies the bundled archipelago.dll into the game's mods folder when it differs from the one there."""
+        if not self.game_folder:
+            logger.warning("Where is GiantsRecomp? Tell me once with /install <folder> (the folder with "
+                           f"{mod_install.GAME_EXE}), so I can put archipelago.dll into its mods folder.")
+            return
+        result = mod_install.install(self.game_folder, mod_install.bundled_dll())
+        self.mod_waiting = result is mod_install.Result.IN_USE
+        target = self.game_folder / "mods" / mod_install.DLL_NAME
+        if result is mod_install.Result.INSTALLED:
+            logger.info(f"archipelago.dll installed: {target}")
+        elif result is mod_install.Result.UP_TO_DATE:
+            if not quiet:
+                logger.info(f"archipelago.dll is up to date: {target}")
+        elif result is mod_install.Result.IN_USE:
+            logger.warning("A newer archipelago.dll is ready, but the game is running: it goes in when the game "
+                           "is closed. Restart the game after that.")
+        elif result is mod_install.Result.NO_GAME:
+            logger.warning(f"{self.game_folder} has no {mod_install.GAME_EXE}: /install <folder> with the right one.")
+        elif result is mod_install.Result.NO_DLL:
+            if not quiet:
+                logger.warning("This APWorld has no archipelago.dll inside (a source checkout); build mod/ "
+                               "and copy it into the game's mods folder yourself.")
+        else:
+            logger.error(f"Could not write {target}.")
+
     def set_logs_folder(self, folder: Path) -> None:
         self.logs_folder = folder
         write_whole(self.base / LOGS_SETTING, str(folder) + "\n")
@@ -292,12 +358,18 @@ class SkylandersGiantsContext(CommonContext):
         ids = self.location_names_to_id()
         return {ids[name] for name in self.hat_reader.read(self.logs_folder) if name in ids}
 
+    def game_fields(self) -> dict[str, str]:
+        """game.txt, which the game writes once a second while it runs."""
+        try:
+            return dict(line.split("\t", 1) for line in
+                        (self.base / "game.txt").read_text(encoding="utf-8").splitlines() if "\t" in line)
+        except (OSError, ValueError):
+            return {}
+
     def game_status(self) -> tuple[bool, str]:
         """Whether GiantsRecomp is running with Archipelago on (its game.txt heartbeat), and its slot folder."""
-        try:
-            fields = dict(line.split("\t", 1) for line in
-                          (self.base / "game.txt").read_text(encoding="utf-8").splitlines() if "\t" in line)
-        except (OSError, ValueError):
+        fields = self.game_fields()
+        if not fields:
             return False, ""
         try:
             age = time.time() - int(fields.get("heartbeat", "0")) / 1000
@@ -310,12 +382,22 @@ class SkylandersGiantsContext(CommonContext):
         if connected == self.game_connected:
             return
         self.game_connected = connected
+        if connected and not self.game_folder:
+            # The game says where it is: remembered for the next archipelago.dll.
+            reported = self.game_fields().get("game", "")
+            if reported and mod_install.is_game_folder(Path(reported)):
+                self.set_game_folder(Path(reported))
+                if not self.logs_folder:
+                    self.logs_folder = self.game_folder / "logs"
+        if not connected and self.mod_waiting:
+            self.install_mod(quiet=True)
         if connected:
             mismatch = self.slot_folder and folder and folder != self.slot_folder.name
             logger.info("Game connected." + (f" It is still on another slot's folder ({folder}); it switches within a "
                                              f"second." if mismatch else ""))
         else:
-            logger.info("Game disconnected (not running, or Archipelago is off in giantsrecomp.toml).")
+            logger.info("Game disconnected (not running, archipelago.dll not in its mods folder, or Archipelago "
+                        "is off in mods\\archipelago.toml).")
 
     async def watch_game(self) -> None:
         while not self.exit_event.is_set():
@@ -440,7 +522,7 @@ class TracedHatReader:
 
 def launch(*args: str) -> None:
     async def main(parsed) -> None:
-        ctx = SkylandersGiantsContext(parsed.connect, parsed.password, parsed.folder, parsed.logs)
+        ctx = SkylandersGiantsContext(parsed.connect, parsed.password, parsed.folder, parsed.logs, parsed.game)
         ctx.auth = parsed.name
         ctx.server_task = asyncio.create_task(server_loop(ctx), name="server loop")
         ctx.watch_task = asyncio.create_task(ctx.watch_game(), name="game watcher")
@@ -460,6 +542,8 @@ def launch(*args: str) -> None:
                         help="The game's Archipelago folder (default: Documents\\Skylanders\\Giants\\Archipelago).")
     parser.add_argument("--logs", default=None,
                         help="GiantsRecomp's logs folder (next to its exe), for Traced Hats; remembered.")
+    parser.add_argument("--game", default=None,
+                        help="GiantsRecomp's folder (with giantsrecompiled.exe), for archipelago.dll; remembered.")
     parser.add_argument("url", nargs="?", help="Archipelago connection url")
     parsed = parser.parse_args(args)
     if parsed.url:

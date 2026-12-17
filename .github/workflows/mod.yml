@@ -1,0 +1,42 @@
+# Builds archipelago.dll (mod/) with MSVC, runs its smoke test, and packs the .apworld with the DLL
+# inside (tools/build_apworld.py). The .apworld is this run's artifact; on a published release it is
+# attached to the release too.
+name: mod
+
+on:
+  push:
+    branches: [apworld-0.0.1]
+  pull_request:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S mod -B mod/build
+      - name: Build
+        run: cmake --build mod/build --config Release
+      - name: Smoke test
+        run: ctest --test-dir mod/build -C Release --output-on-failure
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Pack the APWorld
+        run: python tools/build_apworld.py mod/build/Release/archipelago.dll dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: skylanders_giants-apworld
+          path: dist/*.apworld
+      - name: Attach to the release
+        if: github.event_name == 'release'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.event.release.tag_name }}" dist/*.apworld --clobber
