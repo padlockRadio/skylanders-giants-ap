@@ -40,20 +40,22 @@ class SkylandersForKaos(Range):
 
 class FigurePool(Choice):
     """Which figures are items.
-    Giants Releases: only figures released alongside Giants, including the Series 2 Skylanders.
-    All Compatible: also the Spyro's Adventure (Series 1) figures, magic items and adventure packs."""
+    All Compatible: every figure Giants can use, including the Spyro's Adventure (Series 1) figures,
+    magic items and adventure packs.
+    Giants Releases: only figures released alongside Giants, including the Series 2 Skylanders."""
     display_name = "Figure Pool"
-    option_giants_releases = 0
-    option_all_compatible = 1
+    # All Compatible first (0.0.12): the options page lists choices by value. The client and the game
+    # read the option by name, so the swapped numbers change nothing else.
+    option_all_compatible = 0
+    option_giants_releases = 1
     default = 0
 
 
 class Variants(Toggle):
-    """Add variants that look or play differently in the game (LightCore, Legendary, alternate models)
-    as their own items. Paint-only variants (metallic, flocked, glow-in-the-dark and other chase paints)
-    look like their base figure in the game, so they are never items: scanning one counts as its base.
-    A variant and its base form are separate items: unlocking one never unlocks the other."""
-    display_name = "Variants"
+    """If enabled, S1 and S2 variants are treated as individual Figures to be unlocked. Variants with no
+    in-game differences are unlocked with their respective base figure.
+    If disabled, only base figures are items. Unlocking the base unlocks variants."""
+    display_name = "Variants as Items"
 
 
 class StartingGiant(Choice):
@@ -86,9 +88,10 @@ class StartingSkylander2(TextChoice):
     default = 0
 
 
-class ChapterUnlocks(DefaultOnToggle):
-    """Chapters 2-16 are items. Off: chapters open in the game's own order."""
-    display_name = "Chapter Unlocks"
+class HatCap(DefaultOnToggle):
+    """Skylanders can only wear hats you've received. A Skylander that joins wearing a hat you haven't
+    received has it taken off. Not yet confirmed in play."""
+    display_name = "Hat Cap"
 
 
 class LevelCap(Toggle):
@@ -115,8 +118,9 @@ class UpgradeProgression(Choice):
 
 
 class GoldXpBoosts(Range):
-    """How many of the filler items (in percent) are Gold and XP Boosts instead of gold or XP.
-    Each Boost received raises all gold and XP the game gives by 1%, for every Skylander."""
+    """Filler is Gold (100, 250 or 500), XP (500) and Gold and XP Boosts. This sets how many of the
+    filler items, in percent, are Boosts; the rest are gold and XP. Each Boost received raises all gold
+    and XP the game gives by 1%, for every Skylander."""
     display_name = "Gold and XP Boosts"
     range_start = 0
     range_end = 100
@@ -191,7 +195,7 @@ class SkylandersGiantsOptions(PerGameCommonOptions):
     starting_giant: StartingGiant
     starting_skylander_1: StartingSkylander1
     starting_skylander_2: StartingSkylander2
-    chapter_unlocks: ChapterUnlocks
+    hat_cap: HatCap
     level_cap: LevelCap
     upgradesanity: Upgradesanity
     upgrade_progression: UpgradeProgression
@@ -209,7 +213,7 @@ class SkylandersGiantsOptions(PerGameCommonOptions):
 
 option_groups = [
     OptionGroup("Figures", [FigurePool, Variants, StartingGiant, StartingSkylander1, StartingSkylander2]),
-    OptionGroup("Progression", [ChapterUnlocks, LevelCap, GoldXpBoosts]),
+    OptionGroup("Progression", [LevelCap, HatCap, GoldXpBoosts]),
     OptionGroup("Sanities", [Chestsanity, Areasanity, Achievementsanity]),
 ]
 

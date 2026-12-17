@@ -12,8 +12,9 @@ class TestDefault(SkylandersGiantsTestBase):
         self.assertTrue(start[0].giant)
         self.assertEqual(len({f.name for f in start}), 3)
 
-    def test_pool_is_giants_releases(self) -> None:
-        self.assertTrue(all(f.giants_release for f in self.world.pool_figures))
+    def test_pool_is_all_compatible(self) -> None:
+        # All Compatible is the default since 0.0.12.
+        self.assertFalse(all(f.giants_release for f in self.world.pool_figures))
         self.assertFalse(any(f.is_variant for f in self.world.pool_figures))
 
 
@@ -43,7 +44,7 @@ class TestUpgradesGlobal(SkylandersGiantsTestBase):
 
 
 class TestNoChapterUnlocks(SkylandersGiantsTestBase):
-    options = {"chapter_unlocks": False, "chestsanity": True}
+    options = {"chestsanity": True}
 
 
 class TestAchievements(SkylandersGiantsTestBase):
@@ -71,7 +72,7 @@ class TestPaintOnly(SkylandersGiantsTestBase):
 
 
 class TestBoosts(SkylandersGiantsTestBase):
-    options = {"gold_xp_boosts": 100, "chestsanity": True}  # room for filler next to the collectibles
+    options = {"gold_xp_boosts": 100, "chestsanity": True, "figure_pool": "giants_releases"}  # room for filler
 
     def test_all_filler_is_boosts(self) -> None:
         from ..items import BOOST_ITEM, FILLER

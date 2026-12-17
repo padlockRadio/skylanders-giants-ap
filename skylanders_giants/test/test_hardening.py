@@ -68,12 +68,12 @@ class TestLevelCapWithUnlocks(SkylandersGiantsTestBase):
 
 
 class TestLevelCapNoUnlocks(SkylandersGiantsTestBase):
-    options = {"level_cap": True, "chapter_unlocks": False}
+    options = {"level_cap": True}
     seed = 2
 
 
 class TestNoUnlocksNoSanities(SkylandersGiantsTestBase):
-    options = {"chapter_unlocks": False}
+    options = {}
     seed = 3
 
 
@@ -120,7 +120,7 @@ class TestLegendaryGoalFew(SkylandersGiantsTestBase):
 
 
 class TestBoostsOff(SkylandersGiantsTestBase):
-    options = {"gold_xp_boosts": 0, "chestsanity": True}
+    options = {"gold_xp_boosts": 0, "chestsanity": True, "figure_pool": "giants_releases"}
     seed = 7
 
     def test_no_boosts(self) -> None:
@@ -197,7 +197,7 @@ class TestTightPool(unittest.TestCase):
         achievements take filler only. Either the seed generates, or it stops with a clear OptionError,
         never a FillError."""
         options = {"figure_pool": "all_compatible", "variants": True, "achievementsanity": True,
-                   "chapter_unlocks": False}
+                   }
         for seed in range(5):
             with self.subTest(seed=seed):
                 try:
@@ -228,7 +228,7 @@ class TestManySeeds(unittest.TestCase):
         {"chestsanity": True, "stonesanity": True, "heroicsanity": True, "arenasanity": True},
         {"upgradesanity": True, "achievementsanity": True, "gold_xp_boosts": 30},
         {"goal": "legendary_treasures", "legendary_treasures_needed": 16, "chestsanity": True},
-        {"level_cap": True, "chapter_unlocks": False, "chestsanity": True},
+        {"level_cap": True, "chestsanity": True},
     ]
 
     def test_fill_and_beat(self) -> None:
@@ -249,7 +249,7 @@ class TestMultiworld(unittest.TestCase):
             {"level_cap": True, "chestsanity": True, "stonesanity": True},
             {"goal": "legendary_treasures", "figure_pool": "all_compatible", "variants": True,
              "chestsanity": True, "heroicsanity": True, "arenasanity": True, "upgradesanity": True},
-            {"chapter_unlocks": False, "gold_xp_boosts": 100, "achievementsanity": True},
+            {"gold_xp_boosts": 100, "achievementsanity": True},
         ]
         for seed in range(8):
             with self.subTest(seed=seed):

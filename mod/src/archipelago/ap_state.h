@@ -52,6 +52,8 @@ bool IsChecked(std::string_view location);
 // again whether it was collected. Any thread.
 void RememberPickup(std::string_view level, int32_t id, std::string_view location);
 std::string PickupLocation(std::string_view level, int32_t id);
+// Every location a pickup with this id was found as, in any level (a hat's id is the same everywhere).
+std::vector<std::string> PickupLocationsOf(int32_t id);
 
 // Every location id checked so far, in the order found. Any thread.
 std::vector<int64_t> CheckedLocations();

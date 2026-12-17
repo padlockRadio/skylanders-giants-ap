@@ -19,8 +19,8 @@ from worlds.LauncherComponents import Component, Type, components, launch as lau
 from .data.achievements import ACHIEVEMENTS, achievement_location
 from .data.levels import ARENAS, PACKS, PICKUP_NEEDS, STORY, Chapter
 from .items import (
-    BOOST_ITEM, CHAPTER_UNLOCKS, FIGURES, FIGURES_BY_NAME, PAINT_ONLY_BASE, FILLER, GAME, GLOBAL_UPGRADE, ITEM_GROUPS, ITEM_NAME_TO_ID,
-    LEVEL_CAP_ITEM, LEVEL_CAP_ITEMS, LEVEL_CAP_START, LEVEL_CAP_STEP, MAX_TIERS, Figure, SkylandersGiantsItem,
+    BOOST_ITEM, FIGURES, FIGURES_BY_NAME, PAINT_ONLY_BASE, FILLER, GAME, GLOBAL_UPGRADE, ITEM_GROUPS, ITEM_NAME_TO_ID,
+    LEVEL_CAP_ITEM, LEVEL_CAP_ITEMS, LEVEL_CAP_START, LEVEL_CAP_STEP, MAX_TIERS, PROGRESSIVE_CHAPTER, Figure, SkylandersGiantsItem,
     classification, collectible_items, hat_item, legendary_treasure_item, soul_gem_item, upgrade_item, upgrade_slots,
 )
 from .locations import (
@@ -140,8 +140,8 @@ class SkylandersGiantsWorld(World):
         rule: Rule = True_()
         if c.pack:
             rule = rule & Has(c.pack)
-        elif c.number > 1 and self.options.chapter_unlocks:
-            rule = rule & Has(f"Chapter Unlock: {c.name}")
+        elif c.number > 1:
+            rule = rule & Has(PROGRESSIVE_CHAPTER, c.number - 1)
         if self.options.level_cap and c.number:
             cap = min(15, LEVEL_CAP_START + LEVEL_CAP_STEP * ((c.number - 1) // 3))
             needed = (cap - LEVEL_CAP_START) // LEVEL_CAP_STEP
@@ -344,12 +344,10 @@ class SkylandersGiantsWorld(World):
             self.multiworld.push_precollected(self.create_item(f.name))
         # The second chapter's unlock in the first sphere: the first is a single chapter, and fill
         # could run out of room before anything opened (about 1 seed in 20).
-        if o.chapter_unlocks:
-            self.multiworld.local_early_items[self.player][CHAPTER_UNLOCKS[0]] = 1
+        self.multiworld.local_early_items[self.player][PROGRESSIVE_CHAPTER] = 1
 
         required = [f.name for f in self.pool_figures if f not in self.starting_figures]
-        if o.chapter_unlocks:
-            required += CHAPTER_UNLOCKS
+        required += [PROGRESSIVE_CHAPTER] * (len(STORY) - 1)
         if o.level_cap:
             required += [LEVEL_CAP_ITEM] * LEVEL_CAP_ITEMS
         treasures = [legendary_treasure_item(c.name) for c in self.chapters if c.legendary_treasures]
@@ -414,11 +412,12 @@ class SkylandersGiantsWorld(World):
         return {
             "world_version": WORLD_VERSION,
             "starting_figures": [f.name for f in self.starting_figures],
+            "chapter_unlocks": 1,  # always on since 0.0.12 (progressive), kept for older clients
             # Paint-only variants are no items: the game counts each as its base figure.
             "paint_only_base": PAINT_ONLY_BASE,
             "pool_figures": [f.name for f in self.pool_figures],
             **self.options.as_dict(
-                "goal", "legendary_treasures_needed", "figure_pool", "variants", "chapter_unlocks", "level_cap",
+                "goal", "legendary_treasures_needed", "figure_pool", "variants", "hat_cap", "level_cap",
                 "upgradesanity", "upgrade_progression", "gold_xp_boosts", "chestsanity", "areasanity", "heroicsanity", "arenasanity", "stonesanity",
                 "sandboxed_figures", "sandbox_start", "death_link",
             ),

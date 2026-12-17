@@ -124,3 +124,11 @@ PICKUP_NEEDS: dict[str, dict[str, tuple[tuple[str, ...], ...]]] = {
         "luck_o_tron": (("Giant",),),  # Pirate Prison
     },
 }
+
+
+# Each chapter's hats by the game's own "hat id" (Save - Collection Get/Set - Hat Collectable), in
+# item order: "Hat (<chapter> #k)" is the k-th id here, whichever box the player opens first (the
+# locations fill in opening order). The game side answers the hat menu and Hat Cap from it, so a
+# received hat counts before its box is opened. Filled in as the ids are read; a chapter missing here
+# falls back to the boxes opened in the slot (pickups.txt).
+HAT_IDS: dict[str, tuple[int, ...]] = {}

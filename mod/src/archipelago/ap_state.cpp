@@ -163,6 +163,18 @@ std::string PickupLocation(std::string_view level, int32_t id) {
   return it == g_pickups.end() ? std::string() : it->second;
 }
 
+std::vector<std::string> PickupLocationsOf(int32_t id) {
+  std::lock_guard lock(g_mutex);
+  const std::string suffix = '\t' + std::to_string(id);
+  std::vector<std::string> out;
+  for (const auto& [key, location] : g_pickups) {
+    if (key.size() > suffix.size() && key.compare(key.size() - suffix.size(), suffix.size(), suffix) == 0) {
+      out.push_back(location);
+    }
+  }
+  return out;
+}
+
 std::vector<int64_t> CheckedLocations() {
   std::lock_guard lock(g_mutex);
   return g_checked;

@@ -39,7 +39,9 @@ REXCVAR_DEFINE_BOOL(archipelago_keep_local_rewards, false, "Archipelago",
 namespace giantsrecomp::ap {
 namespace {
 
-enum Kind : uint8_t { kUnknown = 0, kNone, kHat, kStoryScroll, kWingedSapphire, kLegendaryTreasure, kLuckOTron, kSoulGem, kArea };
+enum Kind : uint8_t {
+  kUnknown = 0, kNone, kHat, kStoryScroll, kWingedSapphire, kLegendaryTreasure, kLuckOTron, kSoulGem, kArea, kHatWorn
+};
 
 bool GuestHeap(uint32_t a) { return a >= 0x40000000u && a <= 0xBFFFFF00u; }
 
@@ -50,9 +52,13 @@ std::string_view NameAt(const uint8_t* base, uint32_t name) {
 }
 
 Kind KindOfMacro(std::string_view name) {
-  // Areasanity (0.0.12): an area of the level found, "found" 1 (from the global scripts; to be
-  // confirmed in play which areas the game counts).
-  if (name == "Save - Completion Get/Set Level Area Found") return kArea;
+  // Areasanity (0.0.12): the elemental zone HUD shown on entering a zone, with the zone's element
+  // ("Clear Elemental Zone UI", its specialization for leaving, has a name of its own). Play test
+  // 2026-12-17: "Save - Completion Get/Set Level Area Found" counts every named area of a level (its
+  // area title pop-ups), not only the elemental zones, so it is no longer used.
+  if (name == "MainUI - Show Elemental Zone UI") return kArea;
+  // Hat Cap (0.0.12): the hat a Skylander wears when it joins, from its figure ("input hat index").
+  if (name == "Minion - Hat - Equip Minion Hat In Startup") return kHatWorn;
   constexpr std::string_view kPrefix = "Save - Collection Get/Set - ";
   if (name.substr(0, kPrefix.size()) != kPrefix) return kNone;
   const std::string_view kind = name.substr(kPrefix.size());
@@ -128,7 +134,6 @@ void PickedUp(Kind kind) {
     case kWingedSapphire: Check(chapter + ": Winged Sapphire"); return;
     case kLegendaryTreasure: Check(chapter + ": Legendary Treasure"); return;
     case kLuckOTron: Check(chapter + ": Luck-O-Tron Wheel"); return;
-    case kArea: (void)NextOf(chapter, "Elemental Area", 8); return;
     default: return;
   }
 }
@@ -184,19 +189,25 @@ void CollectionParameterValue(uint8_t* base, uint32_t param, uint32_t value) {
   if (!Enabled() || !GuestHeap(param) || !GuestHeap(value)) return;
   static constexpr char kCollected[] = "collected";
   static constexpr char kHatId[] = "hat id";
-  static constexpr char kFound[] = "found";
+  static constexpr char kElement[] = "element";
+  static constexpr char kHatIndex[] = "input hat index";
   const uint32_t name = LoadBE<uint32_t>(base + param + 0x1C) & ~1u;
   if (!GuestHeap(name)) return;
   Role role = kNoRole;
   if (base[name] == 'c' && std::memcmp(base + name, kCollected, sizeof(kCollected)) == 0) role = kRoleCollected;
   if (base[name] == 'h' && std::memcmp(base + name, kHatId, sizeof(kHatId)) == 0) role = kRoleId;
-  if (base[name] == 'f' && std::memcmp(base + name, kFound, sizeof(kFound)) == 0) role = kRoleCollected;
+  if (base[name] == 'e' && std::memcmp(base + name, kElement, sizeof(kElement)) == 0) role = kRoleId;
+  if (base[name] == 'i' && std::memcmp(base + name, kHatIndex, sizeof(kHatIndex)) == 0) role = kRoleId;
   if (role == kNoRole) return;
   const uint32_t macro = LoadBE<uint32_t>(base + param + 0x38);
   if (!GuestHeap(macro)) return;
   const Kind kind = KindOfDefinition(base, macro);
   if (kind == kNone || kind == kUnknown) return;
   if (role == kRoleId) {
+    if (kind == kArea || kind == kHatWorn) {
+      g_pending = {kind, role};  // its value, evaluated, comes to CollectionValueStored
+      return;
+    }
     if (kind != kHat) return;
     g_hat_id_known = false;
     g_pending = {kind, role};
@@ -209,10 +220,6 @@ void CollectionParameterValue(uint8_t* base, uint32_t param, uint32_t value) {
   const int32_t literal = int32_t(LoadBE<uint32_t>(base + stack + 0x20));
   if (literal < 1) return;
   g_pending = {};  // a pickup: nothing to answer
-  if (kind == kArea) {
-    PickedUp(kind);  // a check only: the game keeps its own record of the area
-    return;
-  }
   // Every collectible is only a check (0.0.12): its save write is left out, so the game's collection
   // fills in only from the items received (CollectionValueStored), not from what was picked up.
   g_hold_save_until = std::chrono::steady_clock::now() + std::chrono::milliseconds(50);
@@ -221,6 +228,22 @@ void CollectionParameterValue(uint8_t* base, uint32_t param, uint32_t value) {
 
 namespace {
 
+// Areasanity: a chapter's elemental zones fill "Elemental Area 1, 2..." in the order first entered.
+// Each zone is known by its element: the first entry of an element in a level is kept with the
+// pickups (as id 1000 + element), so entering the same zone again, in this run or a later one, sends
+// nothing new.
+void ElementalZoneEntered(int32_t element) {
+  if (element <= 0) return;
+  const std::string level = CurrentLevel();
+  const Chapter* c = ChapterOfLevel(level);
+  if (!c) return;
+  if (!PickupLocation(level, 1000 + element).empty()) return;
+  const std::string location = NextOf(c->name, "Elemental Area", 8);
+  if (location.empty()) return;
+  RememberPickup(level, 1000 + element, location);
+  REXLOG_INFO("Archipelago: elemental zone {} entered in {}: \"{}\"", element, level, location);
+}
+
 // The hat item a hat location gives ("Time of the Giants: Hat 1" -> "Hat (Time of the Giants #1)").
 std::string HatItemOf(const std::string& location) {
   const size_t at = location.rfind(": Hat ");
@@ -228,15 +251,34 @@ std::string HatItemOf(const std::string& location) {
   return "Hat (" + location.substr(0, at) + " #" + location.substr(at + 6) + ")";
 }
 
-// Whether the game is to be told that the hat with the id just bound is collected: its item has
-// arrived. A hat's id is learned when its box is first opened (RememberPickup), so a hat item that
-// arrives earlier counts once its box was opened.
+// Whether the hat with this id has arrived: the hat item of a box with this id (kHatIds, from the
+// level data; or a box opened in this slot, RememberPickup). The id is the same in every level, so
+// the hat menu on the Dread-Yacht asks the same question as the level's own box. Before 0.0.12 it
+// was looked up in the current level only, so a hat received was never told to the hub's hat menu.
+bool HatIdReceived(int32_t id, std::string* location = nullptr) {
+  if (id <= 0) return false;
+  for (const HatId& h : kHatIds) {
+    if (h.id == id && HasItem(h.item)) {
+      if (location) *location = h.item;
+      return true;
+    }
+  }
+  for (const std::string& found : PickupLocationsOf(id)) {
+    if (HasItem(HatItemOf(found))) {
+      if (location) *location = found;
+      return true;
+    }
+  }
+  return false;
+}
+
 bool HatReceived(std::string& location) {
   if (!g_hat_id_known) return false;
-  location = PickupLocation(CurrentLevel(), g_hat_id);
-  if (location.empty()) return false;
-  return HasItem(HatItemOf(location));
+  return HatIdReceived(g_hat_id, &location);
 }
+
+// Hat Cap: a Skylander joining with a hat that hasn't arrived joins without it.
+bool HatCapOn() { return SlotData("hat_cap") != "0" && !SlotData("hat_cap").empty(); }
 
 }  // namespace
 
@@ -249,6 +291,17 @@ void CollectionValueStored(uint8_t* base, uint32_t cell, uint32_t type, uint32_t
   const uint32_t int_type = LoadBE<uint32_t>(base + 0x826721D8u);
   if (type != int_type) return;
   const int32_t value = int32_t(LoadBE<uint32_t>(base + cell));
+  if (pending.kind == kArea) {
+    ElementalZoneEntered(value);
+    return;
+  }
+  if (pending.kind == kHatWorn) {
+    if (value > 0 && HatCapOn() && !HatIdReceived(value)) {
+      StoreBE<uint32_t>(base + cell, 0u);
+      REXLOG_INFO("Archipelago: hat {} taken off a joining Skylander (Hat Cap: not received)", value);
+    }
+    return;
+  }
   if (pending.role == kRoleId) {
     g_hat_id = value;
     g_hat_id_known = true;

@@ -70,7 +70,10 @@ PAINT_ONLY_BASE = {
 FIGURES_BY_NAME = {f.name: f for f in FIGURES}
 CHARACTERS = sorted({f.character for f in FIGURES if f.character})
 
+# Before 0.0.12 each chapter had its own unlock item; their ids stay reserved. Now one progressive
+# item, a copy per chapter after the first: Chapter k opens with k - 1 copies.
 CHAPTER_UNLOCKS = [f"Chapter Unlock: {c.name}" for c in STORY[1:]]
+PROGRESSIVE_CHAPTER = "Progressive Chapter Unlock"
 LEVEL_CAP_ITEM = "Level Cap Increase"
 LEVEL_CAP_START, LEVEL_CAP_STEP, LEVEL_CAP_MAX = 5, 2, 15
 LEVEL_CAP_ITEMS = (LEVEL_CAP_MAX - LEVEL_CAP_START) // LEVEL_CAP_STEP
@@ -148,6 +151,7 @@ def _all_item_names() -> list[str]:
     names += [BOOST_ITEM]  # after the others, so the ids before it stay as they were
     names += [hat_item(c.name, k) for c in STORY + PACKS for k in late_hats(c)]  # 0.0.9
     names += [n for c in STORY + PACKS for n in collectible_items(c)]  # 0.0.12
+    names += [PROGRESSIVE_CHAPTER]  # 0.0.12
     return names
 
 
@@ -159,7 +163,7 @@ ITEM_GROUPS = {
     "Magic Items": {f.name for f in FIGURES if f.kind == "magic_item"},
     "Adventure Packs": {f.name for f in FIGURES if f.kind == "adventure_pack"},
     "Sidekicks": {f.name for f in FIGURES if f.kind == "sidekick"},
-    "Chapter Unlocks": set(CHAPTER_UNLOCKS),
+    "Chapter Unlocks": {PROGRESSIVE_CHAPTER},
     "Legendary Treasures": {n for n in ITEM_NAME_TO_ID if n.startswith("Legendary Treasure (")},
     "Hats": {n for n in ITEM_NAME_TO_ID if n.startswith("Hat (")},
     "Soul Gems": {n for n in ITEM_NAME_TO_ID if n.startswith("Soul Gem (")},
@@ -179,7 +183,7 @@ def classification(name: str, legendary_goal: bool) -> ItemClassification:
         if figure.kind == "adventure_pack":
             return ItemClassification.progression
         return ItemClassification.useful
-    if name in CHAPTER_UNLOCKS or name == LEVEL_CAP_ITEM:
+    if name in CHAPTER_UNLOCKS or name in (PROGRESSIVE_CHAPTER, LEVEL_CAP_ITEM):
         return ItemClassification.progression
     if name.startswith("Legendary Treasure ("):
         # Only the story's treasures count toward the Legendary Treasures goal.

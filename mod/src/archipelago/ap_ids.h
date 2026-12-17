@@ -1548,6 +1548,7 @@ inline constexpr NamedId kItems[] = {
     {"Story Scroll (Pirate Seas)", 2208000371},
     {"Story Scroll (Darklight Crypt)", 2208000372},
     {"Story Scroll (Dragon's Peak)", 2208000373},
+    {"Progressive Chapter Unlock", 2208000374},
 };
 
 struct Chapter {
@@ -1785,6 +1786,16 @@ inline constexpr Figure kFigures[] = {
     {9, 0x1814, false, "Eruptor (Series 2)"},
     {7, 0x1214, false, "Prism Break (Series 2)"},
     {27, 0x1814, false, "Stump Smash (Series 2)"},
+};
+
+struct HatId {
+  int32_t id;  // the game's "hat id"
+  const char* item;
+};
+
+// Each hat item's hat id (levels.py HAT_IDS); the first entry is a placeholder.
+inline constexpr HatId kHatIds[] = {
+    {0, ""},
 };
 
 }  // namespace giantsrecomp::ap

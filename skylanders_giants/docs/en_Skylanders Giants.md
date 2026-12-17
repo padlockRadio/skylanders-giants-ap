@@ -4,14 +4,17 @@
 
 Every figure is locked until you receive it: Skylanders, Giants, magic items, adventure packs and
 sidekicks. You start with one Giant and two Skylanders. A figure placed on the portal (real or the
-portal menu) before it's received isn't passed to the game. With Chapter Unlocks on, chapters 2-16
-are items too and logic expects you to play only the ones received; the game itself doesn't lock
-them yet.
+portal menu) before it's received isn't passed to the game. Chapters 2-16 open with Progressive
+Chapter Unlock items, one per chapter in story order, and logic expects you to play only the chapters
+received; the game itself doesn't lock them yet.
 
-With the Variants option, variants that look or play differently in the game (LightCore, Legendary,
-alternate models such as Granite Crusher) are items of their own, separate from their base form.
-Paint-only variants (metallic, flocked, glow-in-the-dark and other chase paints) look like their base
-figure in the game, so they are never items: scanning one counts as its base figure.
+With Variants as Items, S1 and S2 variants (LightCore, Legendary, alternate models such as Granite
+Crusher) are figures of their own to unlock. Variants with no in-game differences (metallic, flocked,
+glow-in-the-dark and other chase paints) unlock with their base figure. Without it, only base
+figures are items, and unlocking the base unlocks its variants.
+
+With Hat Cap, Skylanders can only wear hats you've received: a Skylander that joins wearing one you
+haven't received has it taken off.
 
 ## What is the goal?
 
