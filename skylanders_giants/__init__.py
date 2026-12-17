@@ -7,7 +7,6 @@ files in the game's Archipelago folder. See docs/setup_en.md.
 import json
 import logging
 from importlib import resources
-from itertools import combinations
 from typing import Any, ClassVar
 
 from BaseClasses import ItemClassification, LocationProgressType, Region, Tutorial
@@ -118,31 +117,20 @@ class SkylandersGiantsWorld(World):
         chosen = [giant] + [f for f in picks if f]
         candidates = [f for f in self.pool_figures if f.kind == "skylander" and f.giants_release
                       and not f.giant and not f.is_variant and f not in chosen]
-        elements = iter(self._opening_elements({f.element for f in chosen}, picks.count(None),
-                                               {f.element for f in candidates}))
-        for k, figure in enumerate(picks):
-            if figure is None:
-                element = next(elements)
-                figure = self.random.choice([f for f in candidates if f.element == element and f not in picks])
-                picks[k] = figure
+        # Random (0.0.12), not matched to Chapter 1's zones: any start that clears at least one chapter
+        # open from the beginning. Every pickup needs all of its chapter's zones in logic, so a start
+        # that clears none leaves only Complete locations early, and fill fails.
+        open_early = [c for c in STORY if self._open_at_start(c)]
+        free = [k for k, figure in enumerate(picks) if figure is None]
+        for _attempt in range(200):
+            for k in free:
+                picks[k] = None
+            for k in free:
+                picks[k] = self.random.choice([f for f in candidates if f not in picks])
+            covered = {f.element for f in chosen} | {f.element for f in picks if f}
+            if any(set(c.zones) <= covered for c in open_early):
+                break
         self.starting_figures = [giant] + picks  # type: ignore[list-item]
-
-    def _opening_elements(self, have: set[str | None], count: int, available: set[str | None]) -> list[str]:
-        """Elements for the random starting Skylanders: the ones that open the earliest chapters' pickups
-        next to the chosen figures, a random one among the best.
-
-        Pickups need every elemental zone of their chapter (full_clear_rule). A start that opens none of
-        the first chapters leaves only their Complete locations for the first gate items (chapter unlocks,
-        the first Level Cap Increase), and fill fails. Each chapter outweighs all later ones together."""
-        def score(elements: tuple[str, ...]) -> int:
-            covered = have | set(elements)
-            return sum(1 << (len(STORY) - c.number) for c in STORY if set(c.zones) <= covered)
-
-        options = list(combinations(sorted(e for e in available if e), count))
-        best = max(score(combo) for combo in options)
-        elements = list(self.random.choice([combo for combo in options if score(combo) == best]))
-        self.random.shuffle(elements)
-        return elements
 
     # Regions and locations -----------------------------------------------------------------------
 
@@ -167,6 +155,19 @@ class SkylandersGiantsWorld(World):
             if needed:
                 rule = rule & Has(LEVEL_CAP_ITEM, needed)
         return rule
+
+    def _open_at_start(self, c: Chapter) -> bool:
+        """Whether a story chapter is open before any item: Chapter 1, Chapter 2 when chapter unlocks are
+        on (its unlock is an early item), and with the level cap only chapters that need no increase."""
+        if c.number == 1:
+            return True
+        if self.options.chapter_unlocks and c.number > 2:
+            return False
+        if self.options.level_cap:
+            cap = min(15, LEVEL_CAP_START + LEVEL_CAP_STEP * ((c.number - 1) // 3))
+            if cap > LEVEL_CAP_START:
+                return False
+        return True
 
     def full_clear_rule(self, c: Chapter) -> Rule:
         """Until each pickup's area is mapped, every pickup beyond the main path conservatively needs
