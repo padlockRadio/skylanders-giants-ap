@@ -28,6 +28,7 @@ from typing import Any
 
 import Utils
 from CommonClient import ClientCommandProcessor, CommonContext, get_base_parser, gui_enabled, logger, server_loop
+from MultiServer import mark_raw
 from NetUtils import ClientStatus, NetworkItem
 
 from . import mod_install
@@ -114,6 +115,7 @@ class SkylandersGiantsCommandProcessor(ClientCommandProcessor):
             logger.info(f"Game {'connected' if connected else 'not connected'}" + (f" (slot folder {folder})" if folder else ""))
         return True
 
+    @mark_raw  # the rest of the line as typed: a Windows path keeps its backslashes and spaces
     def _cmd_install(self, folder: str = "") -> bool:
         """Puts archipelago.dll into GiantsRecomp's mods folder: /install <GiantsRecomp folder>, or again where it was."""
         if isinstance(self.ctx, SkylandersGiantsContext):
@@ -122,6 +124,7 @@ class SkylandersGiantsCommandProcessor(ClientCommandProcessor):
             self.ctx.install_mod(quiet=False)
         return True
 
+    @mark_raw  # the rest of the line as typed: a Windows path keeps its backslashes and spaces
     def _cmd_logs(self, folder: str = "") -> bool:
         """Sets the game's logs folder (next to GiantsRecomp's exe), for reading the game's memory; without one, shows it."""
         if isinstance(self.ctx, SkylandersGiantsContext):
