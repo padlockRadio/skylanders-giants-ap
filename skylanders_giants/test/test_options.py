@@ -21,7 +21,7 @@ class TestNotInGameYet(unittest.TestCase):
         from ..options import NOT_IN_GAME_OFF
         SkylandersGiantsWorld.allow_not_in_game = False
         try:
-            multiworld = generate([{name: True for name in NOT_IN_GAME_OFF}], 1)
+            multiworld = generate([{name: (1 if name.startswith("death_link") else True) for name in NOT_IN_GAME_OFF}], 1)
         finally:
             SkylandersGiantsWorld.allow_not_in_game = True
         options = multiworld.worlds[1].options

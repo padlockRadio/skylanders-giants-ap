@@ -183,6 +183,7 @@ class SkylandersGiantsContext(CommonContext):
         self.goal_sent = False
         self.watch_task: asyncio.Task | None = None
         self.game_connected: bool | None = None  # None until first looked at
+        self.deaths_seen = -1  # lines of the slot's deaths_out.txt already handled (-1: not read yet)
 
     # Connection -----------------------------------------------------------------------------------
 
@@ -200,6 +201,10 @@ class SkylandersGiantsContext(CommonContext):
             self.sent_checks.clear()
             self.checks_size = -1
             self.goal_sent = False
+            self.deaths_seen = -1
+            # Death Link: on when this slot sends or receives deaths.
+            Utils.async_start(self.update_death_link(bool(self.slot_data.get("death_link_send", 0)
+                                                          or self.slot_data.get("death_link_receive", 0))))
             self.write_session(connected=True)
             self.write_items()
             locations = sorted(self.missing_locations | self.checked_locations)
@@ -211,6 +216,40 @@ class SkylandersGiantsContext(CommonContext):
             self.write_items()
         elif cmd == "LocationInfo":
             self.write_scouts(args.get("locations", []))
+
+    def on_deathlink(self, data: dict) -> None:
+        """A death from someone else: the game applies it (deaths_in.txt, one line each) as the slot's
+        Death Link Receive says."""
+        super().on_deathlink(data)
+        if not self.slot_folder or not self.slot_data.get("death_link_receive", 0):
+            return
+        path = self.slot_folder / "deaths_in.txt"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("a", encoding="utf-8", newline="\n") as f:
+            f.write(f"{clean(data.get('source', ''))}\t{clean(data.get('cause', ''))}\n")
+
+    def read_deaths(self) -> list[str]:
+        """The kinds ("figure" or "game_over") of the deaths the game wrote to deaths_out.txt since the
+        last read. Deaths from before this connection are skipped."""
+        if not self.slot_folder:
+            return []
+        try:
+            lines = (self.slot_folder / "deaths_out.txt").read_text(encoding="utf-8").splitlines()
+        except OSError:
+            lines = []
+        if self.deaths_seen < 0:
+            self.deaths_seen = len(lines)
+            return []
+        new = lines[self.deaths_seen:]
+        self.deaths_seen = len(lines)
+        return [line.split("\t", 1)[0].strip() for line in new]
+
+    async def send_deaths(self) -> None:
+        mode = int(self.slot_data.get("death_link_send", 0))
+        for kind in self.read_deaths():
+            if (mode == 1 and kind == "figure") or (mode == 2 and kind == "game_over"):
+                what = "a Skylander fell" if kind == "figure" else "every Skylander fell"
+                await self.send_death(f"{self.player_names.get(self.slot, 'Someone')}: {what} in Skylanders: Giants")
 
     def on_print_json(self, args: dict) -> None:
         super().on_print_json(args)
@@ -421,6 +460,7 @@ class SkylandersGiantsContext(CommonContext):
                     await self.check_locations(new)
                 self.sent_checks |= found
                 self.check_goal()
+                await self.send_deaths()
             try:
                 await asyncio.wait_for(self.exit_event.wait(), POLL_SECONDS)
             except asyncio.TimeoutError:

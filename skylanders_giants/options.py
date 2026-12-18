@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from Options import (Choice, DeathLink, DefaultOnToggle, OptionGroup, PerGameCommonOptions, Range, TextChoice, Toggle,
+from Options import (Choice, DefaultOnToggle, OptionGroup, PerGameCommonOptions, Range, TextChoice, Toggle,
                      Visibility)
 
 # Options whose checks or effects GiantsRecomp doesn't have yet. They are hidden (not in the options
@@ -157,10 +157,28 @@ class Achievementsanity(Toggle):
     display_name = "Achievementsanity"
 
 
-class HiddenDeathLink(DeathLink):
-    """Not in the game or the client yet."""
+class DeathLinkSend(Choice):
+    """Death Link: what this game sends to everyone with Death Link on.
+    Figure Death: whenever a Skylander dies.
+    Game Over: when no Skylander is left and the game offers to restart the chapter."""
+    display_name = "Death Link Send"
     visibility = NOT_IN_GAME_YET
+    option_off = 0
+    option_figure_death = 1
+    option_game_over = 2
+    default = 0
 
+
+class DeathLinkReceive(Choice):
+    """Death Link: what a death from someone else does here.
+    Figure Death: the Skylander you're playing dies.
+    Game Over: the chapter restarts."""
+    display_name = "Death Link Receive"
+    visibility = NOT_IN_GAME_YET
+    option_off = 0
+    option_figure_death = 1
+    option_game_over = 2
+    default = 0
 
 
 class SandboxedFigures(DefaultOnToggle):
@@ -202,7 +220,8 @@ class SkylandersGiantsOptions(PerGameCommonOptions):
     achievementsanity: Achievementsanity
     sandboxed_figures: SandboxedFigures
     sandbox_start: SandboxStart
-    death_link: HiddenDeathLink
+    death_link_send: DeathLinkSend
+    death_link_receive: DeathLinkReceive
 
 
 option_groups = [
@@ -213,4 +232,4 @@ option_groups = [
 
 # The option names of NOT_IN_GAME_YET, and the value generation sets them to.
 NOT_IN_GAME_OFF = {"heroicsanity": 0, "arenasanity": 0, "stonesanity": 0,
-                   "sandboxed_figures": 0, "death_link": 0}
+                   "sandboxed_figures": 0, "death_link_send": 0, "death_link_receive": 0}

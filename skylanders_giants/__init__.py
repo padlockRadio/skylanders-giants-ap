@@ -426,6 +426,6 @@ class SkylandersGiantsWorld(World):
             **self.options.as_dict(
                 "goal", "legendary_treasures_needed", "figure_pool", "variants", "hat_cap", "level_cap",
                 "upgradesanity", "upgrade_progression", "gold_xp_boosts", "chestsanity", "heroicsanity", "arenasanity", "stonesanity",
-                "sandboxed_figures", "sandbox_start", "death_link",
+                "sandboxed_figures", "sandbox_start", "death_link_send", "death_link_receive",
             ),
         }
