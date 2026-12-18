@@ -241,4 +241,36 @@ void TraceAssignment(uint8_t* base, uint32_t target) {
   Line("set \"" + std::string(text) + "\" in " + CurrentLevel());
 }
 
+namespace {
+std::array<std::atomic<uint64_t>, 8192> g_store_keys{};
+std::array<std::atomic<uint8_t>, 8192> g_store_answers{};
+}  // namespace
+
+// A value stored into a variable or parameter whose name is a pickup/upgrade/money word, with the
+// value (2026-12-18: the shop's "purchased", "money value" and "upgrade N purchased" need their numbers).
+void TraceValueStored(uint8_t* base, uint32_t cell, uint32_t type, uint32_t target) {
+  if (!REXCVAR_GET(archipelago_script_trace) || !GuestHeap(target) || !GuestHeap(cell)) return;
+  const uint32_t name = LoadBE<uint32_t>(base + target + 0x1C);
+  const uint64_t key = (uint64_t(target) << 32) | name;
+  const size_t slot = (target >> 2) % g_store_keys.size();
+  std::string_view text;
+  if (g_store_keys[slot].load(std::memory_order_relaxed) == key) {
+    if (g_store_answers[slot].load(std::memory_order_relaxed) == 2) return;
+    text = NameAt(base, name);
+  } else {
+    text = NameAt(base, name);
+    const bool yes = !text.empty() && PickupWord(text);
+    g_store_answers[slot].store(yes ? 1 : 2, std::memory_order_relaxed);
+    g_store_keys[slot].store(key, std::memory_order_relaxed);
+    if (!yes) return;
+  }
+  const uint32_t raw = LoadBE<uint32_t>(base + cell);
+  const uint32_t int_type = LoadBE<uint32_t>(base + 0x826721D8u);
+  float f;
+  std::memcpy(&f, &raw, sizeof f);
+  Line("  stored \"" + std::string(text) + "\" = " +
+       (type == int_type ? std::to_string(int32_t(raw)) : std::format("{:#x} (float {})", raw, f)) +
+       std::format(" [target {:08X}, type {:08X}]", target, type));
+}
+
 }  // namespace giantsrecomp::ap

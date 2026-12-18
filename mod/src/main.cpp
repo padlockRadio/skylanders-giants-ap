@@ -123,7 +123,10 @@ void OnScriptAssign(uint32_t target) {
 }
 
 void OnScriptValueStored(uint32_t cell, uint32_t type, uint32_t target, uint32_t target_type) {
-  if (uint8_t* base = GuestBase()) CollectionValueStored(base, cell, type, target, target_type);
+  if (uint8_t* base = GuestBase()) {
+    TraceValueStored(base, cell, type, target);  // archipelago_script_trace only
+    CollectionValueStored(base, cell, type, target, target_type);
+  }
 }
 
 int OnMacroUsed(uint32_t def) {

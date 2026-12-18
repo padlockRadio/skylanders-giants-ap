@@ -22,6 +22,7 @@ void TraceParameterValue(uint8_t* base, uint32_t param, uint32_t value);
 // From the set-value hook (health_hook.cpp ScriptAssignEntryHook, sub_821E42D8): `target` the
 // variable about to be set. Logs the variables whose names speak of chests, hats, scrolls and the
 // other pickups (a chest's script keeps its count in variables and uses no collection macro).
+void TraceValueStored(uint8_t* base, uint32_t cell, uint32_t type, uint32_t target);
 void TraceAssignment(uint8_t* base, uint32_t target);
 
 }  // namespace giantsrecomp::ap
