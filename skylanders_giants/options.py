@@ -108,6 +108,13 @@ class LevelCap(Toggle):
     display_name = "Level Cap"
 
 
+class UpgradeCap(DefaultOnToggle):
+    """With Upgradesanity: upgrades a figure already owns are switched off until their Progressive
+    Upgrade, Soul Gem or Wow Pow item arrives, in the shop and in play. The figure keeps them; they
+    come back once received."""
+    display_name = "Upgrade Cap"
+
+
 class Upgradesanity(Toggle):
     """Each upgrade a character first owns is a check: Upgrade 1-4 basic, Upgrade 5-7 the path chosen
     (either path), the Soul Gem Upgrade (characters new in Giants) and Wow Pow (Series 2 figures).
@@ -229,6 +236,7 @@ class SkylandersGiantsOptions(PerGameCommonOptions):
     sandboxed_figures: SandboxedFigures
     sandbox_start: SandboxStart
     team_size: TeamSize
+    upgrade_cap: UpgradeCap
     death_link_send: DeathLinkSend
     death_link_receive: DeathLinkReceive
 
@@ -236,7 +244,7 @@ class SkylandersGiantsOptions(PerGameCommonOptions):
 option_groups = [
     OptionGroup("Figures", [FigurePool, Variants, StartingGiant, StartingSkylander1, StartingSkylander2]),
     OptionGroup("Progression", [LevelCap, HatCap, GoldXpBoosts, TeamSize]),
-    OptionGroup("Sanities", [Chestsanity, Achievementsanity, Upgradesanity, UpgradeProgression]),
+    OptionGroup("Sanities", [Chestsanity, Achievementsanity, Upgradesanity, UpgradeProgression, UpgradeCap]),
     OptionGroup("Death Link", [DeathLinkSend]),
 ]
 

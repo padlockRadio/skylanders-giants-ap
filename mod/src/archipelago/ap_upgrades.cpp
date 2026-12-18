@@ -22,6 +22,9 @@
 // Gold items (2026-12-18, wanted at once rather than with the next gold pickup): a Skylander put in
 // play reads its gold into "money value" (the shop does too); the gold waiting is added there.
 //
+// Upgrade Cap (2026-12-18): an upgrade the figure already owns reads as not owned while its tier
+// hasn't arrived, in the shop and in play (the character scripts ask the same flags).
+//
 // Whose upgrades: the Skylander on the emulated portal (its toy id and variant from the figure data),
 // as the APWorld's character. With two Skylanders on the portal, the first one's.
 
@@ -121,6 +124,7 @@ std::string SlotName(int tier) {
 }
 
 bool UpgradesanityOn() { return SlotData("upgradesanity") == "1"; }
+bool UpgradeCapOn() { return SlotData("upgrade_cap") == "1"; }
 bool PerCharacter() { return SlotData("upgrade_progression") != "0"; }
 
 // The character of the first Skylander on the emulated portal, or empty; asked again after 1 s.
@@ -252,10 +256,23 @@ void UpgradeValueStored(uint8_t* base, uint32_t cell, uint32_t type, uint32_t ta
       // 2026-12-18: a path upgrade sent the Soul Gem Upgrade, the shop's last listed price). The
       // "upgrade N purchased" flags say what is owned once the shop reads them again.
       return;
-    case kVarOwned:
+    case kVarOwned: {
       if (raw == 0) return;
-      Owned(Owner(), var >> 8);
+      const std::string owner = Owner();
+      const int tier = var >> 8;
+      Owned(owner, tier);
+      // Upgrade Cap: an upgrade the figure owns works only once its tier arrived. The characters'
+      // own scripts read the same flags through "Minion - Get Upgrade Details" (109_Djini and
+      // 009_Eruptor level.bld, 2026-12-18), so a 0 here turns the upgrade off in play too.
+      if (!UpgradeCapOn() || owner.empty() || TierOpen(owner, tier)) return;
+      StoreBE<uint32_t>(base + cell, 0u);
+      static std::mutex capped_mutex;
+      static std::set<std::string> capped;
+      const std::string what = owner + ": " + SlotName(tier);
+      std::lock_guard lock(capped_mutex);
+      if (capped.insert(what).second) REXLOG_INFO("Archipelago: \"{}\" owned but off (Upgrade Cap: not received)", what);
       return;
+    }
     default: return;
   }
 }
