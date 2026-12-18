@@ -17,6 +17,7 @@
 
 #include "archipelago/ap_bridge.h"
 #include "archipelago/ap_collection.h"
+#include "archipelago/ap_deathlink.h"
 #include "archipelago/ap_upgrades.h"
 #include "archipelago/ap_ids.h"
 #include "archipelago/ap_level_cap.h"
@@ -135,6 +136,7 @@ int OnMacroUsed(uint32_t def) {
   uint8_t* base = GuestBase();
   if (!base) return 0;
   TraceMacroUse(base, def);  // archipelago_script_trace only
+  DeathMacroUsed(base, def);  // Death Link Send
   return SkipMacro(base, def) ? 1 : 0;
 }
 

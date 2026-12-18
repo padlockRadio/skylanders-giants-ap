@@ -14,6 +14,14 @@
 // check once the Skylander owns it: its "purchased" flag reads 1 (an upgrade bought before the
 // multiworld counts too; it can't be bought twice).
 //
+// The Soul Gem upgrade (play test 2026-12-18, Ninjini's shop): its row stores "upgrade i" 9, then asks
+// "Save - Collection Get/Set - Champion Token" (collected -1) whether the gem was collected and stores
+// the answer in "purchased" (0: not yet). Gems picked up are only checks (their save is left out), so
+// once "Soul Gem (<character>)" arrived that 0 becomes 1 and the shop offers the upgrade.
+//
+// Gold items (2026-12-18, wanted at once rather than with the next gold pickup): a Skylander put in
+// play reads its gold into "money value" (the shop does too); the gold waiting is added there.
+//
 // Whose upgrades: the Skylander on the emulated portal (its toy id and variant from the figure data),
 // as the APWorld's character. With two Skylanders on the portal, the first one's.
 
@@ -34,6 +42,7 @@
 #include "archipelago/guest_read.h"
 
 #include "archipelago/ap_bridge.h"
+#include "archipelago/ap_deathlink.h"
 #include "archipelago/ap_state.h"
 
 namespace giantsrecomp::ap {
@@ -44,7 +53,13 @@ bool GuestHeap(uint32_t a) { return a >= 0x40000000u && a <= 0xBFFFFF00u; }
 constexpr int kSoulGemTier = 8, kWowPowTier = 9;
 
 // The shop's variables. A flag's tier (1-9) is kept above the kind.
-enum Var : uint8_t { kVarUnknown = 0, kVarOther, kVarUseCost, kVarReturnCost, kVarPurchased, kVarOwned };
+enum Var : uint8_t {
+  kVarUnknown = 0, kVarOther, kVarUseCost, kVarReturnCost, kVarPurchased, kVarOwned, kVarRow, kVarMoney
+};
+
+// The shop row whose variables this script thread stores now ("upgrade i"; 9 the Soul Gem upgrade).
+constexpr int32_t kSoulGemRow = 9;
+thread_local int32_t g_row = 0;
 
 std::array<std::atomic<uint64_t>, 4096> g_keys{};
 std::array<std::atomic<uint16_t>, 4096> g_vars{};
@@ -53,6 +68,8 @@ uint16_t VarOfName(std::string_view text) {
   if (text == "use cost") return kVarUseCost;
   if (text == "return cost") return kVarReturnCost;
   if (text == "purchased") return kVarPurchased;
+  if (text == "upgrade i") return kVarRow;
+  if (text == "money value") return kVarMoney;
   std::string lower(text);
   for (char& c : lower) c = char(std::tolower(static_cast<unsigned char>(c)));
   if (lower == "wow pow purchased") return kVarOwned | (kWowPowTier << 8);
@@ -162,10 +179,21 @@ void UpgradeValueStored(uint8_t* base, uint32_t cell, uint32_t type, uint32_t ta
   if (!Enabled() || !GuestHeap(target) || !GuestHeap(cell)) return;
   const uint16_t var = VarOf(base, target);
   if (var == kVarOther || var == kVarUnknown) return;
-  if (!UpgradesanityOn()) return;
   const uint32_t raw = LoadBE<uint32_t>(base + cell);
   const bool is_int = type == LoadBE<uint32_t>(base + 0x826721D8u);
+  if ((var & 0xFF) == kVarMoney) {
+    if (!is_int) return;
+    FigurePlaced();  // Death Link: a Skylander is standing again
+    if (!RewardsPending()) return;
+    const int64_t gold = TakeGold("the Skylander's gold");
+    if (gold > 0) StoreBE<uint32_t>(base + cell, uint32_t(int32_t(raw) + int32_t(gold)));
+    return;
+  }
+  if (!UpgradesanityOn()) return;
   switch (var & 0xFF) {
+    case kVarRow:
+      if (is_int) g_row = int32_t(raw);
+      return;
     case kVarUseCost:
     case kVarReturnCost: {
       int price = 0;
@@ -198,6 +226,20 @@ void UpgradeValueStored(uint8_t* base, uint32_t cell, uint32_t type, uint32_t ta
       return;
     }
     case kVarPurchased:
+      // The Soul Gem row's "purchased": the Champion Token's answer, whether the gem was collected.
+      if (g_row == kSoulGemRow && is_int && raw == 0) {
+        const std::string owner = Owner();
+        if (!owner.empty() && HasItem("Soul Gem (" + owner + ")")) {
+          StoreBE<uint32_t>(base + cell, 1u);
+          static std::mutex told_mutex;
+          static std::set<std::string> told;
+          std::lock_guard lock(told_mutex);
+          if (told.insert(owner).second) {
+            REXLOG_INFO("Archipelago: \"Soul Gem ({})\" arrived, so the shop is told the gem is collected", owner);
+          }
+        }
+        return;
+      }
       // Not a check by itself: the price stored last isn't always the tier bought (play test
       // 2026-12-18: a path upgrade sent the Soul Gem Upgrade, the shop's last listed price). The
       // "upgrade N purchased" flags say what is owned once the shop reads them again.

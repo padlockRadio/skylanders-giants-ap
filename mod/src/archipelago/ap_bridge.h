@@ -9,6 +9,8 @@
 //   <folder>\messages.txt the client: "sent<TAB>item<TAB>player<TAB>flags" when a check here sent an item away.
 //   game.txt            the game: "running" 1/0, "heartbeat" (Unix ms, once a second), "folder", so the
 //                       client can say whether the game is there.
+//   <folder>\deaths_out.txt the game: one line per death ("figure" or "game_over") for Death Link Send.
+//   <folder>\deaths_in.txt  the client: Death Link deaths from others ("source<TAB>cause"), when Receive is on.
 //   <folder>\shown.txt   the game: how many items and message bytes were shown already, so a restart
 //                        doesn't show them again.
 //
@@ -51,9 +53,13 @@ int ItemCount(std::string_view name);
 // (multiplier_cheats_hook.cpp), so the game adds and saves them to the Skylander as its own. Whether any
 // is waiting (cheap, any thread), and taking all of it (marked paid, kept in shown.txt).
 bool RewardsPending();
-int64_t TakeGold();
+// `where` names the award it went to, for the log.
+int64_t TakeGold(const char* where = "a gold pickup");
 int64_t TakeXp();
 
+// Death Link Send: a death of `kind` ("figure" or "game_over") appended to <folder>\deaths_out.txt;
+// the client sends those its Death Link Send option names.
+void AppendDeath(std::string_view kind);
 // Gold and XP Boosts received: each raises all gold and XP the game gives by 1%. Cheap, any thread.
 int Boosts();
 

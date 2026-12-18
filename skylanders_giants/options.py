@@ -160,9 +160,8 @@ class Achievementsanity(Toggle):
 class DeathLinkSend(Choice):
     """Death Link: what this game sends to everyone with Death Link on.
     Figure Death: whenever a Skylander dies.
-    Game Over: when no Skylander is left and the game offers to restart the chapter."""
+    Game Over: when every Skylander is down and you restart the chapter."""
     display_name = "Death Link Send"
-    visibility = NOT_IN_GAME_YET
     option_off = 0
     option_figure_death = 1
     option_game_over = 2
@@ -228,8 +227,9 @@ option_groups = [
     OptionGroup("Figures", [FigurePool, Variants, StartingGiant, StartingSkylander1, StartingSkylander2]),
     OptionGroup("Progression", [LevelCap, HatCap, GoldXpBoosts]),
     OptionGroup("Sanities", [Chestsanity, Achievementsanity, Upgradesanity, UpgradeProgression]),
+    OptionGroup("Death Link", [DeathLinkSend]),
 ]
 
 # The option names of NOT_IN_GAME_YET, and the value generation sets them to.
 NOT_IN_GAME_OFF = {"heroicsanity": 0, "arenasanity": 0, "stonesanity": 0,
-                   "sandboxed_figures": 0, "death_link_send": 0, "death_link_receive": 0}
+                   "sandboxed_figures": 0, "death_link_receive": 0}

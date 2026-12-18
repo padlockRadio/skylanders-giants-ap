@@ -494,7 +494,7 @@ int LevelCap() { return g ? g_level_cap.load(std::memory_order_relaxed) : 0; }
 
 bool RewardsPending() { return g && g_rewards_pending.load(std::memory_order_relaxed); }
 
-int64_t TakeGold() {
+int64_t TakeGold(const char* where) {
   if (!RewardsPending()) return 0;
   std::lock_guard lock(g->mutex);
   const int64_t amount = std::max<int64_t>(0, g->gold_received - g->gold_given);
@@ -502,7 +502,7 @@ int64_t TakeGold() {
   g->gold_given = g->gold_received;
   g->rewards_dirty = true;
   UpdatePending();
-  REXLOG_INFO("Archipelago: {} gold from received items added to a gold pickup", amount);
+  REXLOG_INFO("Archipelago: {} gold from received items added to {}", amount, where);
   return amount;
 }
 
@@ -516,6 +516,14 @@ int64_t TakeXp() {
   UpdatePending();
   REXLOG_INFO("Archipelago: {} XP from received items added to an XP award", amount);
   return amount;
+}
+
+void AppendDeath(std::string_view kind) {
+  if (!g) return;
+  std::lock_guard lock(g->mutex);
+  if (g->folder.empty()) return;
+  std::ofstream out(g->folder / "deaths_out.txt", std::ios::binary | std::ios::app);
+  out << kind << "\n";
 }
 
 int ItemCount(std::string_view name) {
