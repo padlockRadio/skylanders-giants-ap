@@ -80,6 +80,19 @@ constexpr std::string_view kPrefixes[] = {
     "Save - Money",
     "UI - Upgrade",
     "Upgrade - ",
+    // Death Link and gold (2026-12-18): a Skylander dying, the chapter restart prompt when none is
+    // left, the money awarded and shown.
+    "Minion - Kill Minion",
+    "State - Dead",
+    "Portal - Respawn Player",
+    "Portal - Restart Chapter",
+    "Data Mining - Adventure Mode Play Snapshot / Char Death",
+    "Combat - Update Player Health Bar",
+    "Minion - Health Bar Override",
+    "Game - Award Money",
+    "Get Money Count",
+    "Money UI - Update Player Money UI",
+    "Money UI - Maintain Money UI",
 };
 
 bool GuestHeap(uint32_t a) { return a >= 0x40000000u && a <= 0xBFFFFF00u; }
@@ -208,7 +221,9 @@ bool PickupWord(std::string_view name) {
   static constexpr std::string_view kWords[] = {"chest", "treasure", "hat", "tablet", "scroll", "fairy",
                                                 "charm", "sapphire", "gem", "card", "stone", "objective",
                                                 "star", "collected", "found", "widget", "challenge",
-                                                "upgrade", "purchase", "money", "price", "cost"};
+                                                "upgrade", "purchase", "money", "price", "cost", "health",
+                                                "dead", "death", "die", "kill", "respawn", "restart",
+                                                "hp", "champion", "token"};
   std::string lower(name.substr(0, 120));
   for (char& ch : lower) ch = char(std::tolower(static_cast<unsigned char>(ch)));
   for (std::string_view w : kWords) {
