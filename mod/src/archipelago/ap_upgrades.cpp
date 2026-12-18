@@ -12,7 +12,7 @@
 // So a tier whose Progressive Upgrade items haven't arrived (Upgrade 1-7: that many; Wow Pow: its Wow Pow item) has its price raised to 99999 when it is
 // stored, more than a Skylander can carry, and the game itself refuses to sell it. An upgrade is a
 // check once the Skylander owns it: its "purchased" flag reads 1 (an upgrade bought before the
-// multiworld counts too; it can't be bought twice), or "purchased" turns 1 right after the tier's price.
+// multiworld counts too; it can't be bought twice).
 //
 // Whose upgrades: the Skylander on the emulated portal (its toy id and variant from the figure data),
 // as the APWorld's character. With two Skylanders on the portal, the first one's.
@@ -154,9 +154,6 @@ void Owned(const std::string& owner, int tier) {
   if (Check(location)) REXLOG_INFO("Archipelago: \"{}\" owned, sent", location);
 }
 
-thread_local int g_last_tier = 0;
-thread_local std::chrono::steady_clock::time_point g_last_tier_at{};
-
 }  // namespace
 
 void UpgradeValueStored(uint8_t* base, uint32_t cell, uint32_t type, uint32_t target) {
@@ -179,10 +176,6 @@ void UpgradeValueStored(uint8_t* base, uint32_t cell, uint32_t type, uint32_t ta
       }
       const int tier = TierOfPrice(price);
       if (!tier) return;
-      if ((var & 0xFF) == kVarReturnCost) {
-        g_last_tier = tier;
-        g_last_tier_at = std::chrono::steady_clock::now();
-      }
       const std::string owner = Owner();
       if (TierOpen(owner, tier)) return;
       if (is_int) {
@@ -203,10 +196,9 @@ void UpgradeValueStored(uint8_t* base, uint32_t cell, uint32_t type, uint32_t ta
       return;
     }
     case kVarPurchased:
-      if (raw != 1) return;
-      if (!g_last_tier || std::chrono::steady_clock::now() - g_last_tier_at > std::chrono::seconds(10)) return;
-      Owned(Owner(), g_last_tier);
-      g_last_tier = 0;
+      // Not a check by itself: the price stored last isn't always the tier bought (play test
+      // 2026-12-18: a path upgrade sent the Soul Gem Upgrade, the shop's last listed price). The
+      // "upgrade N purchased" flags say what is owned once the shop reads them again.
       return;
     case kVarOwned:
       if (raw == 0) return;

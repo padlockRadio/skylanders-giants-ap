@@ -319,7 +319,10 @@ class SkylandersGiantsWorld(World):
                 if slot == "Soul Gem Upgrade":
                     rule: Rule = has_owner & Has(soul_gem_item(owner))
                 elif slot == "Wow Pow":
-                    rule = HasAny(*(f.name for f in figures if f.series2)) & Has(wow_pow_item(owner))
+                    # The game sells a Wow Pow only after a particular upgrade (Trigger Happy's needs Golden
+                    # Machine Gun, a path upgrade), so the whole chain comes first.
+                    rule = (HasAny(*(f.name for f in figures if f.series2)) & Has(wow_pow_item(owner))
+                            & Has(upgrade_item(owner) if per_character else GLOBAL_UPGRADE, MAX_TIERS))
                 else:
                     rule = has_owner & Has(upgrade_item(owner) if per_character else GLOBAL_UPGRADE,
                                            int(slot.rsplit(" ", 1)[1]))

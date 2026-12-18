@@ -62,6 +62,9 @@ class TestUpgradeGating(unittest.TestCase):
                 self.assertFalse(loc.can_reach(base))
                 have = base.copy()
                 have.collect(world.create_item(f"Wow Pow ({owner})"), prevent_sweep=True)
+                self.assertFalse(loc.can_reach(have), "Wow Pow before the chain")
+                for _ in range(7):
+                    have.collect(world.create_item(item), prevent_sweep=True)
                 self.assertTrue(loc.can_reach(have))
             for need in range(1, 8):
                 loc = multiworld.get_location(f"{owner}: Upgrade {need}", 1)
