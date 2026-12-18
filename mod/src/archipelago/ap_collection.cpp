@@ -316,6 +316,8 @@ void CollectionValueStored(uint8_t* base, uint32_t cell, uint32_t type, uint32_t
   }
 }
 
+bool HatWearable(int32_t id) { return !HatCapOn() || id < 0 || HatIdReceived(id); }
+
 bool SkipMacro(uint8_t* base, uint32_t def) {
   if (!Enabled() || REXCVAR_GET(archipelago_keep_local_rewards) || !GuestHeap(def)) return false;
   const uint32_t name = LoadBE<uint32_t>(base + def + 8);

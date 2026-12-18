@@ -9,7 +9,8 @@
 // - Once the gold is 20 or more, every copy of that number in guest memory (32-bit and 16-bit
 //   big-endian, 16-bit little-endian as in the figure, 32-bit float) is a candidate. Each later
 //   change keeps only the candidates that changed with it. A candidate that followed two different
-//   amounts, with at most 16 of them left, is the counter.
+//   amounts, with at most 16 of them left, is the counter. Another Skylander or the shop starts
+//   the search over, and only a gold award (never a figure swap) narrows it.
 // - Then gold that arrives is written there at once (all the copies, while they agree with each
 //   other), and the game saves it to the figure as its own gold. Until the counter is found, gold
 //   still goes out with the next gold pickup or Skylander put in play.
@@ -206,7 +207,16 @@ const char* EncName(Enc e) {
 void TakeInput() {
   std::lock_guard lock(g_in_mutex);
   if (!g_in_dirty || Clock::now() < g_due) return;
-  if (g_in_set) g_money = g_in_value;
+  if (g_in_set) {
+    // The gold read anew (another Skylander, the shop): its counter may be elsewhere, so the search
+    // starts over (play test 2026-12-18: a Skylander with 0 gold kept nine places that held 0, and
+    // 500 gold went there). Only a gold award's change narrows the search.
+    g_money = g_in_value;
+    g_candidates.clear();
+    g_followed = 0;
+    g_told_found = false;
+    g_last_checked = -1;
+  }
   if (g_money >= 0 && g_in_add > 0.0) g_money = int32_t(std::min<double>(kMaxGold, g_money + std::floor(g_in_add)));
   g_in_set = false;
   g_in_add = 0.0;
@@ -226,7 +236,7 @@ void Step(uint8_t* base) {
         g_last_checked = g_money;
         REXLOG_INFO("Archipelago: gold counter search: {} places hold {}", g_candidates.size(), g_money);
       }
-    } else if (g_money != g_last_checked) {
+    } else if (g_money != g_last_checked && g_money >= kScanFrom) {
       std::erase_if(g_candidates, [&](const Candidate& c) { return Read(base, c) != g_money; });
       g_followed = g_candidates.empty() ? 0 : g_followed + 1;
       g_last_checked = g_money;

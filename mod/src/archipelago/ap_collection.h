@@ -27,5 +27,8 @@ void CollectionValueStored(uint8_t* base, uint32_t cell, uint32_t type, uint32_t
 // Gem - Create") don't run, so the game neither grants it nor shows it. The item comes from the
 // multiworld instead.
 bool SkipMacro(uint8_t* base, uint32_t def);
+// Hat Cap: whether a Skylander may wear the hat with this game id (the figure's hat value - 1):
+// always with Hat Cap off, no hat (id < 0) or a hat whose item arrived.
+bool HatWearable(int32_t id);
 
 }  // namespace giantsrecomp::ap

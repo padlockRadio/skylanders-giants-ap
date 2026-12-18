@@ -46,6 +46,7 @@
 #include "archipelago/guest_read.h"
 
 #include "archipelago/ap_bridge.h"
+#include "archipelago/ap_collection.h"
 #include "archipelago/ap_deathlink.h"
 #include "archipelago/ap_gold.h"
 #include "archipelago/ap_state.h"
@@ -59,7 +60,7 @@ constexpr int kSoulGemTier = 8, kWowPowTier = 9;
 
 // The shop's variables. A flag's tier (1-9) is kept above the kind.
 enum Var : uint8_t {
-  kVarUnknown = 0, kVarOther, kVarUseCost, kVarReturnCost, kVarPurchased, kVarOwned, kVarRow, kVarMoney
+  kVarUnknown = 0, kVarOther, kVarUseCost, kVarReturnCost, kVarPurchased, kVarOwned, kVarRow, kVarMoney, kVarBaseHat
 };
 
 // The shop row whose variables this script thread stores now ("upgrade i"; 9 the Soul Gem upgrade).
@@ -75,6 +76,7 @@ uint16_t VarOfName(std::string_view text) {
   if (text == "purchased") return kVarPurchased;
   if (text == "upgrade i") return kVarRow;
   if (text == "money value") return kVarMoney;
+  if (text == "base hat index") return kVarBaseHat;
   std::string lower(text);
   for (char& c : lower) c = char(std::tolower(static_cast<unsigned char>(c)));
   if (lower == "wow pow purchased") return kVarOwned | (kWowPowTier << 8);
@@ -199,6 +201,21 @@ void UpgradeValueStored(uint8_t* base, uint32_t cell, uint32_t type, uint32_t ta
       }
     }
     NoteMoney(money);  // the live gold counter's search (ap_gold.h)
+    return;
+  }
+  if ((var & 0xFF) == kVarBaseHat) {
+    // Hat Cap (play test 2026-12-18: hats stayed on when a Skylander joined, and "Yes, wear it" put
+    // on a hat not received). The hat a Skylander joins with is read into "base hat index" (the
+    // game's hat id, -1 none: Stealth Elf -1 then 3 when put on), and so is a hat put on; a hat not
+    // received becomes none.
+    if (!is_int) return;
+    const int32_t hat = int32_t(raw);
+    if (HatWearable(hat)) return;
+    StoreBE<uint32_t>(base + cell, uint32_t(-1));
+    static std::mutex hat_mutex;
+    static std::set<int32_t> told_hats;
+    std::lock_guard lock(hat_mutex);
+    if (told_hats.insert(hat).second) REXLOG_INFO("Archipelago: hat {} taken off (Hat Cap: not received)", hat);
     return;
   }
   if (!UpgradesanityOn()) return;
