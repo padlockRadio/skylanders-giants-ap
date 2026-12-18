@@ -150,6 +150,7 @@ void ForEachReadable(const uint8_t* base, Fn fn) {
     at = end;
   }
 #else
+  (void)base;
   const GiantsModHost* host = Host();
   if (!host || !host->guest_page_readable) return;
   for (uint64_t at = kFrom; at < kTo; at += 0x1000) {
@@ -272,8 +273,13 @@ void Run() {
 
 }  // namespace
 
+std::atomic<bool> g_followed_any{false};
+
+bool GoldFollowed() { return g_followed_any.load(std::memory_order_relaxed); }
+
 void NoteMoney(int32_t value) {
   if (value < 0 || value > kMaxGold) return;
+  g_followed_any.store(true, std::memory_order_relaxed);
   std::lock_guard lock(g_in_mutex);
   g_in_set = true;
   g_in_value = value;

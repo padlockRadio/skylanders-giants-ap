@@ -9,6 +9,8 @@ namespace giantsrecomp::ap {
 void NoteMoney(int32_t value);
 // A gold award is about to be added (its final amount, after Boosts and the gold cheat).
 void NoteGoldAward(double amount);
+// Whether the gold is being followed (a Skylander's gold was read): gold awards are wanted then.
+bool GoldFollowed();
 void StartGold();
 void StopGold();
 

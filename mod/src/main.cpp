@@ -97,8 +97,8 @@ double Bonus(int kind, double factor) {
   return double(TakeXp()) / factor;
 }
 
-// Always: the live gold counter's search follows every gold award (ap_gold.h).
-int WantsAwards() { return 1; }
+// Also once a Skylander's gold was read: the live gold counter's search follows every gold award (ap_gold.h).
+int WantsAwards() { return RewardsPending() || LevelCap() > 0 || Boosts() > 0 || GoldFollowed() ? 1 : 0; }
 
 double AwardBefore(int kind, double amount, double factor, int whole) {
   amount = Boost(kind, amount, whole != 0);
