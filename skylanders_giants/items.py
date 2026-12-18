@@ -92,13 +92,13 @@ def upgrade_slots(figures: list[Figure]) -> list[str]:
     return slots
 
 
-# The Progressive Upgrade chain: Upgrade 1-7 (5-7 whichever path), then Wow Pow. The Soul Gem
-# Upgrade is opened by its Soul Gem item instead.
-MAX_TIERS = 8
+# The Progressive Upgrade chain: Upgrade 1-7 (5-7 whichever path). The Soul Gem Upgrade is opened
+# by its Soul Gem item and Wow Pow by its Wow Pow item instead.
+MAX_TIERS = 7
 
 
-def upgrade_tier(slot: str) -> int:
-    return MAX_TIERS if slot == "Wow Pow" else int(slot.rsplit(" ", 1)[1])
+def wow_pow_item(character: str) -> str:
+    return f"Wow Pow ({character})"
 FILLER = ("Gold (100)", "Gold (250)", "Gold (500)", "XP (500)")
 # Each copy raises all gold and XP the game gives by 1% (option Gold and XP Boosts).
 BOOST_ITEM = "Gold and XP Boost"
@@ -158,6 +158,7 @@ def _all_item_names() -> list[str]:
     names += [hat_item(c.name, k) for c in STORY + PACKS for k in late_hats(c)]  # 0.0.9
     names += [n for c in STORY + PACKS for n in collectible_items(c)]  # 0.0.12
     names += [PROGRESSIVE_CHAPTER]  # 0.0.12
+    names += [wow_pow_item(ch) for ch in CHARACTERS if any(f.series2 for f in FIGURES if f.character == ch)]  # 0.0.13
     return names
 
 
@@ -173,6 +174,7 @@ ITEM_GROUPS = {
     "Legendary Treasures": {n for n in ITEM_NAME_TO_ID if n.startswith("Legendary Treasure (")},
     "Hats": {n for n in ITEM_NAME_TO_ID if n.startswith("Hat (")},
     "Soul Gems": {n for n in ITEM_NAME_TO_ID if n.startswith("Soul Gem (")},
+    "Wow Pows": {n for n in ITEM_NAME_TO_ID if n.startswith("Wow Pow (")},
     "Story Scrolls": {n for n in ITEM_NAME_TO_ID if n.startswith("Story Scroll (")},
     "Winged Sapphires": {n for n in ITEM_NAME_TO_ID if n.startswith("Winged Sapphire (")},
     "Luck-O-Tron Wheels": {n for n in ITEM_NAME_TO_ID if n.startswith("Luck-O-Tron Wheel (")},
@@ -194,7 +196,7 @@ def classification(name: str, legendary_goal: bool) -> ItemClassification:
     if name.startswith("Legendary Treasure ("):
         # Only the story's treasures count toward the Legendary Treasures goal.
         return ItemClassification.progression if legendary_goal and name in STORY_TREASURES else ItemClassification.useful
-    if name.startswith("Progressive Upgrade"):
+    if name.startswith(("Progressive Upgrade", "Wow Pow (")):
         return ItemClassification.progression  # the shop's tiers are gated by them (Upgradesanity)
     if name.startswith(("Hat (", "Soul Gem (", "Story Scroll (", "Winged Sapphire (",
                         "Luck-O-Tron Wheel (")):

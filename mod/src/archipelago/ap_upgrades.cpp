@@ -9,7 +9,7 @@
 //   5000 Wow Pow. The tier picked stores its "return cost" once more just before it is bought.
 // - Buying sets "purchased" from 0 to 1 and takes the price from "money value".
 //
-// So a tier whose Progressive Upgrade items haven't arrived (Upgrade 1-7: that many; Wow Pow: 8) has its price raised to 99999 when it is
+// So a tier whose Progressive Upgrade items haven't arrived (Upgrade 1-7: that many; Wow Pow: its Wow Pow item) has its price raised to 99999 when it is
 // stored, more than a Skylander can carry, and the game itself refuses to sell it. An upgrade is a
 // check once the Skylander owns it: its "purchased" flag reads 1 (an upgrade bought before the
 // multiworld counts too; it can't be bought twice), or "purchased" turns 1 right after the tier's price.
@@ -135,16 +135,16 @@ std::string Owner() {
   return owner;
 }
 
-// How many Progressive Upgrade items a tier needs (the APWorld's rule: _create_upgrade_locations):
-// Upgrade 1-7 their number, Wow Pow 8; the Soul Gem upgrade none (its Soul Gem item opens it, and the
-// game itself asks for the gem).
+// Whether a tier is for sale (the APWorld's rule: _create_upgrade_locations): Upgrade 1-7 once that
+// many Progressive Upgrade items arrived; Wow Pow once "Wow Pow (<character>)" arrived; the Soul Gem
+// upgrade always (its Soul Gem item opens it, and the game itself asks for the gem).
 bool TierOpen(const std::string& owner, int tier) {
   if (tier == kSoulGemTier) return true;
+  if (tier == kWowPowTier) return owner.empty() || HasItem("Wow Pow (" + owner + ")");
   const bool per_character = PerCharacter();
   if (per_character && owner.empty()) return true;  // whose chain isn't known: the game decides
-  const int need = tier == kWowPowTier ? 8 : tier;
   const int have = ItemCount(per_character ? "Progressive Upgrade: " + owner : std::string("Progressive Upgrade"));
-  return have >= need;
+  return have >= tier;
 }
 
 void Owned(const std::string& owner, int tier) {

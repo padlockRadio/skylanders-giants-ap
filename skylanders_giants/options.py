@@ -102,9 +102,9 @@ class LevelCap(Toggle):
 class Upgradesanity(Toggle):
     """Each upgrade a character first owns is a check: Upgrade 1-4 basic, Upgrade 5-7 the path chosen
     (either path), the Soul Gem Upgrade (characters new in Giants) and Wow Pow (Series 2 figures).
-    The shop sells a tier only once its Progressive Upgrade item arrived (a locked tier costs 99999
-    gold): Upgrade 1-7 are tiers 1-7, Wow Pow tier 8. The Soul Gem Upgrade is opened by its Soul Gem
-    item instead. Upgrades a figure already owns are sent when it opens the shop. Not yet confirmed in play."""
+    The shop sells Upgrade 1-7 only once that many Progressive Upgrade items arrived (a locked tier
+    costs 99999 gold). The Soul Gem Upgrade and Wow Pow are separate items: Soul Gem (character)
+    opens the Soul Gem Upgrade, Wow Pow (character) opens Wow Pow. Upgrades a figure already owns are sent when it opens the shop. Not yet confirmed in play."""
     display_name = "Upgradesanity"
 
 

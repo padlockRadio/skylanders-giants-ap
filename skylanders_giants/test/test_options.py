@@ -53,20 +53,24 @@ class TestUpgradeGating(unittest.TestCase):
         for owner in (gem, wow):
             slots = upgrade_slots(owners[owner])
             item = upgrade_item(owner) if per_character else GLOBAL_UPGRADE
-            chain = [s for s in slots if s != "Soul Gem Upgrade"]
-            self.assertEqual(pool.count(item), len(chain) if per_character else 8)
-            gem_loc = f"{owner}: Soul Gem Upgrade"
+            self.assertEqual(pool.count(item), 7)
             if "Soul Gem Upgrade" in slots:
-                self.assertTrue(multiworld.get_location(gem_loc, 1).can_reach(base), "Soul Gem Upgrade with no upgrades")
-            for slot in chain:
-                need = 8 if slot == "Wow Pow" else int(slot.split()[-1])
-                loc = multiworld.get_location(f"{owner}: {slot}", 1)
+                self.assertTrue(multiworld.get_location(f"{owner}: Soul Gem Upgrade", 1).can_reach(base))
+            if "Wow Pow" in slots:
+                self.assertEqual(pool.count(f"Wow Pow ({owner})"), 1)
+                loc = multiworld.get_location(f"{owner}: Wow Pow", 1)
+                self.assertFalse(loc.can_reach(base))
+                have = base.copy()
+                have.collect(world.create_item(f"Wow Pow ({owner})"), prevent_sweep=True)
+                self.assertTrue(loc.can_reach(have))
+            for need in range(1, 8):
+                loc = multiworld.get_location(f"{owner}: Upgrade {need}", 1)
                 have = base.copy()
                 for _ in range(need - 1):
                     have.collect(world.create_item(item), prevent_sweep=True)
-                self.assertFalse(loc.can_reach(have), f"{owner}: {slot} with {need - 1}")
+                self.assertFalse(loc.can_reach(have), f"{owner}: Upgrade {need} with {need - 1}")
                 have.collect(world.create_item(item), prevent_sweep=True)
-                self.assertTrue(loc.can_reach(have), f"{owner}: {slot} with {need}")
+                self.assertTrue(loc.can_reach(have), f"{owner}: Upgrade {need} with {need}")
 
     def test_per_character(self) -> None:
         self._check(True)
