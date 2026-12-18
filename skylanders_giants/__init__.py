@@ -21,7 +21,7 @@ from .data.levels import ARENAS, PACKS, PICKUP_NEEDS, STORY, Chapter
 from .items import (
     BOOST_ITEM, FIGURES, FIGURES_BY_NAME, PAINT_ONLY_BASE, FILLER, GAME, GLOBAL_UPGRADE, ITEM_GROUPS, ITEM_NAME_TO_ID,
     LEVEL_CAP_ITEM, LEVEL_CAP_ITEMS, LEVEL_CAP_START, LEVEL_CAP_STEP, MAX_TIERS, PROGRESSIVE_CHAPTER, Figure, SkylandersGiantsItem,
-    classification, collectible_items, hat_item, legendary_treasure_item, soul_gem_item, upgrade_item, upgrade_slots,
+    classification, collectible_items, upgrade_tier, hat_item, legendary_treasure_item, soul_gem_item, upgrade_item, upgrade_slots,
 )
 from .locations import (
     ARENA_LOCATIONS, HEROIC_LOCATIONS, HUB, HUB_SKYSTONES_LOCATIONS, LOCATION_NAME_TO_ID, SkylandersGiantsLocation,
@@ -312,17 +312,16 @@ class SkylandersGiantsWorld(World):
         for owner, figures in self._upgrade_owners().items():
             has_owner = HasAny(*(f.name for f in figures))
             slots = upgrade_slots(figures)
-            for tier, (slot, name) in enumerate(zip(slots, upgrade_locations(owner, slots)), start=1):
-                # The shop sells a tier only once that many of its Progressive Upgrade items arrived (the
-                # game reads the same count): per character, its own chain in slot order; with Progressive
-                # Upgrades, one chain of MAX_TIERS for everyone (Soul Gem Upgrade 8, Wow Pow 9).
-                if per_character:
-                    rule: Rule = Has(upgrade_item(owner), tier)
-                else:
-                    rule = Has(GLOBAL_UPGRADE, {"Soul Gem Upgrade": 8, "Wow Pow": 9}.get(slot, tier))
+            for slot, name in zip(slots, upgrade_locations(owner, slots)):
+                # The shop sells a tier only once that many Progressive Upgrade items arrived (the game
+                # reads the same count): Upgrade 1-7 are tiers 1-7, Wow Pow tier 8. The Soul Gem Upgrade
+                # isn't in the chain: its Soul Gem item opens it.
                 if slot == "Soul Gem Upgrade":
-                    rule = rule & has_owner & Has(soul_gem_item(figures[0].character))
-                elif slot == "Wow Pow":
+                    self._add(hub, name, has_owner & Has(soul_gem_item(figures[0].character)))
+                    continue
+                tier = upgrade_tier(slot)
+                rule: Rule = Has(upgrade_item(owner) if per_character else GLOBAL_UPGRADE, tier)
+                if slot == "Wow Pow":
                     rule = rule & HasAny(*(f.name for f in figures if f.series2))
                 else:
                     rule = rule & has_owner
@@ -371,7 +370,7 @@ class SkylandersGiantsWorld(World):
                 required += [GLOBAL_UPGRADE] * MAX_TIERS
             else:
                 for owner, figures in self._upgrade_owners().items():
-                    required += [upgrade_item(owner)] * len(upgrade_slots(figures))
+                    required += [upgrade_item(owner)] * sum(s != "Soul Gem Upgrade" for s in upgrade_slots(figures))
         optional = [g for g in gems if g not in required] + treasures
         optional += [hat_item(c.name, k) for c in self.chapters for k in range(1, c.hats + 1)]
         optional += [n for c in self.chapters for n in collectible_items(c) if not n.startswith("Soul Gem (")]

@@ -53,9 +53,13 @@ class TestUpgradeGating(unittest.TestCase):
         for owner in (gem, wow):
             slots = upgrade_slots(owners[owner])
             item = upgrade_item(owner) if per_character else GLOBAL_UPGRADE
-            self.assertEqual(pool.count(item), len(slots) if per_character else 9)
-            for tier, slot in enumerate(slots, start=1):
-                need = tier if per_character else {"Soul Gem Upgrade": 8, "Wow Pow": 9}.get(slot, tier)
+            chain = [s for s in slots if s != "Soul Gem Upgrade"]
+            self.assertEqual(pool.count(item), len(chain) if per_character else 8)
+            gem_loc = f"{owner}: Soul Gem Upgrade"
+            if "Soul Gem Upgrade" in slots:
+                self.assertTrue(multiworld.get_location(gem_loc, 1).can_reach(base), "Soul Gem Upgrade with no upgrades")
+            for slot in chain:
+                need = 8 if slot == "Wow Pow" else int(slot.split()[-1])
                 loc = multiworld.get_location(f"{owner}: {slot}", 1)
                 have = base.copy()
                 for _ in range(need - 1):

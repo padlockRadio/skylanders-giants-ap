@@ -100,10 +100,11 @@ class LevelCap(Toggle):
 
 
 class Upgradesanity(Toggle):
-    """Each upgrade bought from Persephone is a check, and upgrade tiers are progressive items: the shop
-    sells a tier only once its item arrived (a locked tier costs 99999 gold). Tier 1-4 basic, 5-7 the
-    chosen path (a tier opens on both paths), 8 Soul Gem, 9 Wow Pow. Upgrades a figure already owns
-    are sent as checks when it opens the shop. Not yet confirmed in play."""
+    """Each upgrade a character first owns is a check: Upgrade 1-4 basic, Upgrade 5-7 the path chosen
+    (either path), the Soul Gem Upgrade (characters new in Giants) and Wow Pow (Series 2 figures).
+    The shop sells a tier only once its Progressive Upgrade item arrived (a locked tier costs 99999
+    gold): Upgrade 1-7 are tiers 1-7, Wow Pow tier 8. The Soul Gem Upgrade is opened by its Soul Gem
+    item instead. Upgrades a figure already owns are sent when it opens the shop. Not yet confirmed in play."""
     display_name = "Upgradesanity"
 
 

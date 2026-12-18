@@ -92,7 +92,13 @@ def upgrade_slots(figures: list[Figure]) -> list[str]:
     return slots
 
 
-MAX_TIERS = 9
+# The Progressive Upgrade chain: Upgrade 1-7 (5-7 whichever path), then Wow Pow. The Soul Gem
+# Upgrade is opened by its Soul Gem item instead.
+MAX_TIERS = 8
+
+
+def upgrade_tier(slot: str) -> int:
+    return MAX_TIERS if slot == "Wow Pow" else int(slot.rsplit(" ", 1)[1])
 FILLER = ("Gold (100)", "Gold (250)", "Gold (500)", "XP (500)")
 # Each copy raises all gold and XP the game gives by 1% (option Gold and XP Boosts).
 BOOST_ITEM = "Gold and XP Boost"
