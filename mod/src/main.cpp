@@ -17,6 +17,7 @@
 
 #include "archipelago/ap_bridge.h"
 #include "archipelago/ap_collection.h"
+#include "archipelago/ap_upgrades.h"
 #include "archipelago/ap_ids.h"
 #include "archipelago/ap_level_cap.h"
 #include "archipelago/ap_script_trace.h"
@@ -126,6 +127,7 @@ void OnScriptValueStored(uint32_t cell, uint32_t type, uint32_t target, uint32_t
   if (uint8_t* base = GuestBase()) {
     TraceValueStored(base, cell, type, target);  // archipelago_script_trace only
     CollectionValueStored(base, cell, type, target, target_type);
+    UpgradeValueStored(base, cell, type, target);
   }
 }
 

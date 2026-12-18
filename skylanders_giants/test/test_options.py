@@ -28,8 +28,47 @@ class TestNotInGameYet(unittest.TestCase):
         for name, off in NOT_IN_GAME_OFF.items():
             self.assertEqual(getattr(options, name).value, off, name)
         names = {loc.name for loc in multiworld.get_locations(1)}
-        self.assertFalse(any(n.startswith(("Heroic Challenge", "Arena")) or ": Upgrade " in n or "Skystones" in n
+        self.assertFalse(any(n.startswith(("Heroic Challenge", "Arena")) or "Skystones" in n
                              for n in names))
+
+
+class TestUpgradeGating(unittest.TestCase):
+    """Upgradesanity: an upgrade's location needs as many of its Progressive Upgrade items as its tier,
+    which is what the game's shop asks before it sells the tier."""
+
+    def _check(self, per_character: bool) -> None:
+        from BaseClasses import CollectionState
+        from ..items import GLOBAL_UPGRADE, soul_gem_item, upgrade_item, upgrade_slots
+        multiworld = generate([{"upgradesanity": True, "upgrade_progression": int(per_character)}], 1)
+        world = multiworld.worlds[1]
+        base = CollectionState(multiworld)
+        for f in world.pool_figures:
+            base.collect(world.create_item(f.name), prevent_sweep=True)
+            if f.character and soul_gem_item(f.character) in world.item_name_to_id:
+                base.collect(world.create_item(soul_gem_item(f.character)), prevent_sweep=True)
+        owners = world._upgrade_owners()
+        gem = next(o for o, fs in owners.items() if "Soul Gem Upgrade" in upgrade_slots(fs))
+        wow = next(o for o, fs in owners.items() if "Wow Pow" in upgrade_slots(fs))
+        pool = [i.name for i in multiworld.itempool if i.player == 1]
+        for owner in (gem, wow):
+            slots = upgrade_slots(owners[owner])
+            item = upgrade_item(owner) if per_character else GLOBAL_UPGRADE
+            self.assertEqual(pool.count(item), len(slots) if per_character else 9)
+            for tier, slot in enumerate(slots, start=1):
+                need = tier if per_character else {"Soul Gem Upgrade": 8, "Wow Pow": 9}.get(slot, tier)
+                loc = multiworld.get_location(f"{owner}: {slot}", 1)
+                have = base.copy()
+                for _ in range(need - 1):
+                    have.collect(world.create_item(item), prevent_sweep=True)
+                self.assertFalse(loc.can_reach(have), f"{owner}: {slot} with {need - 1}")
+                have.collect(world.create_item(item), prevent_sweep=True)
+                self.assertTrue(loc.can_reach(have), f"{owner}: {slot} with {need}")
+
+    def test_per_character(self) -> None:
+        self._check(True)
+
+    def test_global(self) -> None:
+        self._check(False)
 
 
 class TestPickupNeeds(unittest.TestCase):

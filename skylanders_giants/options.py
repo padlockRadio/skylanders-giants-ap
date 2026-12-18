@@ -100,10 +100,11 @@ class LevelCap(Toggle):
 
 
 class Upgradesanity(Toggle):
-    """Each upgrade bought from Persephone is a check, and upgrade tiers are progressive items:
-    Tier 1-4 basic, 5-7 the chosen path (a tier opens on both paths), 8 Soul Gem, 9 Wow Pow."""
+    """Each upgrade bought from Persephone is a check, and upgrade tiers are progressive items: the shop
+    sells a tier only once its item arrived (a locked tier costs 99999 gold). Tier 1-4 basic, 5-7 the
+    chosen path (a tier opens on both paths), 8 Soul Gem, 9 Wow Pow. Upgrades a figure already owns
+    are sent as checks when it opens the shop. Not yet confirmed in play."""
     display_name = "Upgradesanity"
-    visibility = NOT_IN_GAME_YET
 
 
 class UpgradeProgression(Choice):
@@ -111,7 +112,6 @@ class UpgradeProgression(Choice):
     Progressive Upgrades: every figure at once.
     Progressive Characters: one character, including all its variants."""
     display_name = "Upgrade Progression"
-    visibility = NOT_IN_GAME_YET
     option_progressive_upgrades = 0
     option_progressive_characters = 1
     default = 1
@@ -207,9 +207,9 @@ class SkylandersGiantsOptions(PerGameCommonOptions):
 option_groups = [
     OptionGroup("Figures", [FigurePool, Variants, StartingGiant, StartingSkylander1, StartingSkylander2]),
     OptionGroup("Progression", [LevelCap, HatCap, GoldXpBoosts]),
-    OptionGroup("Sanities", [Chestsanity, Achievementsanity]),
+    OptionGroup("Sanities", [Chestsanity, Achievementsanity, Upgradesanity, UpgradeProgression]),
 ]
 
 # The option names of NOT_IN_GAME_YET, and the value generation sets them to.
-NOT_IN_GAME_OFF = {"upgradesanity": 0, "heroicsanity": 0, "arenasanity": 0, "stonesanity": 0,
+NOT_IN_GAME_OFF = {"heroicsanity": 0, "arenasanity": 0, "stonesanity": 0,
                    "sandboxed_figures": 0, "death_link": 0}

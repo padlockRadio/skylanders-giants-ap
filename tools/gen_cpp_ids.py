@@ -55,11 +55,13 @@ def main():
     lines += [f"    {{{a.id}, {cstr(a.name)}}}," for a in ACHIEVEMENTS]
     lines += ["};", "", "struct Figure {", "  uint16_t toy;  // the figure's toy id and variant, as the portal reads them",
               "  uint16_t variant;", "  bool base;  // the plain release of its character in its game",
-              "  const char* item;  // the AP item that frees it (a paint-only variant: its base figure's)", "};", "",
+              "  const char* item;  // the AP item that frees it (a paint-only variant: its base figure's)",
+              "  const char* character;  // who it is (upgrade locations and items go by character), or \"\"", "};", "",
               "inline constexpr Figure kFigures[] = {"]
     for f in items.ALL_FIGURES:
         item = items.PAINT_ONLY_BASE.get(f.name, f.name)
-        lines.append(f"    {{{f.toy}, 0x{f.variant:04X}, {'true' if f.base else 'false'}, {cstr(item)}}},")
+        lines.append(f"    {{{f.toy}, 0x{f.variant:04X}, {'true' if f.base else 'false'}, {cstr(item)}, "
+                     f"{cstr(f.character if f.kind == 'skylander' and f.character else '')}}},")
     lines += ["};", "", "struct HatId {", "  int32_t id;  // the game's \"hat id\"", "  const char* item;", "};", "",
               "// Each hat item's hat id (levels.py HAT_IDS); the first entry is a placeholder.",
               "inline constexpr HatId kHatIds[] = {", "    {0, \"\"},"]

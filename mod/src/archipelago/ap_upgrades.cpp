@@ -1,0 +1,222 @@
+// Upgradesanity: Persephone's shop, from the variables its scripts store (play test 2026-12-18 with
+// archipelago_script_trace, Eye-Brawl buying a tier 1 upgrade for 500 of 1156 gold):
+//
+// - "Minion - Get Upgrade Details" stores "upgrade 1 purchased" .. "upgrade 4 purchased", the path's
+//   "upgrade 5a/5b .. 7a/7b purchased", "upgrade 8 purchased" (the Soul Gem upgrade) and "wow pow
+//   purchased" for the Skylander at the shop: its owned upgrades.
+// - Each tier the shop lists stores its price in "return cost" (a float) and "use cost" (an int):
+//   500, 700, 900, 1200 the basic tiers, 1700, 2200, 3000 a path's three, 4000 the Soul Gem upgrade,
+//   5000 Wow Pow. The tier picked stores its "return cost" once more just before it is bought.
+// - Buying sets "purchased" from 0 to 1 and takes the price from "money value".
+//
+// So a tier whose Progressive Upgrade items haven't arrived has its price raised to 99999 when it is
+// stored, more than a Skylander can carry, and the game itself refuses to sell it. An upgrade is a
+// check once the Skylander owns it: its "purchased" flag reads 1 (an upgrade bought before the
+// multiworld counts too; it can't be bought twice), or "purchased" turns 1 right after the tier's price.
+//
+// Whose upgrades: the Skylander on the emulated portal (its toy id and variant from the figure data),
+// as the APWorld's character. With two Skylanders on the portal, the first one's.
+
+#include "archipelago/ap_upgrades.h"
+
+#include <array>
+#include <atomic>
+#include <chrono>
+#include <cctype>
+#include <cstring>
+#include <mutex>
+#include <set>
+#include <string>
+#include <string_view>
+
+#include "host.h"
+
+#include "archipelago/guest_read.h"
+
+#include "archipelago/ap_bridge.h"
+#include "archipelago/ap_state.h"
+
+namespace giantsrecomp::ap {
+namespace {
+
+bool GuestHeap(uint32_t a) { return a >= 0x40000000u && a <= 0xBFFFFF00u; }
+
+constexpr int kSoulGemTier = 8, kWowPowTier = 9;
+
+// The shop's variables. A flag's tier (1-9) is kept above the kind.
+enum Var : uint8_t { kVarUnknown = 0, kVarOther, kVarUseCost, kVarReturnCost, kVarPurchased, kVarOwned };
+
+std::array<std::atomic<uint64_t>, 4096> g_keys{};
+std::array<std::atomic<uint16_t>, 4096> g_vars{};
+
+uint16_t VarOfName(std::string_view text) {
+  if (text == "use cost") return kVarUseCost;
+  if (text == "return cost") return kVarReturnCost;
+  if (text == "purchased") return kVarPurchased;
+  std::string lower(text);
+  for (char& c : lower) c = char(std::tolower(static_cast<unsigned char>(c)));
+  if (lower == "wow pow purchased") return kVarOwned | (kWowPowTier << 8);
+  constexpr std::string_view kHead = "upgrade ", kTail = " purchased";
+  std::string_view s = lower;
+  if (!s.starts_with(kHead) || !s.ends_with(kTail)) return kVarOther;
+  s = s.substr(kHead.size(), s.size() - kHead.size() - kTail.size());  // "1", "5a", "8"
+  if (s.empty() || s.size() > 2 || s[0] < '1' || s[0] > '8') return kVarOther;
+  if (s.size() == 2 && s[1] != 'a' && s[1] != 'b') return kVarOther;
+  return kVarOwned | uint16_t((s[0] - '0') << 8);
+}
+
+uint16_t VarOf(const uint8_t* base, uint32_t target) {
+  const uint32_t name = LoadBE<uint32_t>(base + target + 0x1C);
+  const uint64_t key = (uint64_t(target) << 32) | name;
+  const size_t slot = (target >> 2) % g_keys.size();
+  if (g_keys[slot].load(std::memory_order_relaxed) == key) return g_vars[slot].load(std::memory_order_relaxed);
+  uint16_t var = kVarOther;
+  if (GuestHeap(name & ~1u)) {
+    const std::string_view text = GuestText(base, name & ~1u);
+    if (!text.empty()) var = VarOfName(text);
+  }
+  g_vars[slot].store(var, std::memory_order_relaxed);
+  g_keys[slot].store(key, std::memory_order_relaxed);
+  return var;
+}
+
+int TierOfPrice(int price) {
+  switch (price) {
+    case 500: return 1;
+    case 700: return 2;
+    case 900: return 3;
+    case 1200: return 4;
+    case 1700: return 5;
+    case 2200: return 6;
+    case 3000: return 7;
+    case 4000: return kSoulGemTier;
+    case 5000: return kWowPowTier;
+    default: return 0;
+  }
+}
+
+std::string SlotName(int tier) {
+  if (tier == kSoulGemTier) return "Soul Gem Upgrade";
+  if (tier == kWowPowTier) return "Wow Pow";
+  return "Upgrade " + std::to_string(tier);
+}
+
+bool UpgradesanityOn() { return SlotData("upgradesanity") == "1"; }
+bool PerCharacter() { return SlotData("upgrade_progression") != "0"; }
+
+// The character of the first Skylander on the emulated portal, or empty; asked again after 1 s.
+std::string Owner() {
+  static std::mutex mutex;
+  static std::string owner;
+  static std::chrono::steady_clock::time_point read{};
+  const auto now = std::chrono::steady_clock::now();
+  std::lock_guard lock(mutex);
+  if (now - read < std::chrono::seconds(1)) return owner;
+  read = now;
+  owner.clear();
+  const GiantsModHost* host = Host();
+  if (!host || !host->portal_figure) return owner;
+  static uint8_t data[1024];
+  for (int slot = 0; slot < 16 && owner.empty(); ++slot) {
+    if (!host->portal_figure(slot, data)) continue;
+    const uint16_t toy = uint16_t(data[0x10] | data[0x11] << 8);
+    const uint16_t variant = uint16_t(data[0x1C] | data[0x1D] << 8);
+    const Figure* plain = nullptr;
+    for (const Figure& f : kFigures) {
+      if (f.toy != toy || !*f.character) continue;
+      if (f.variant == variant) {
+        plain = &f;
+        break;
+      }
+      if (f.base) plain = &f;
+    }
+    if (plain) owner = plain->character;
+  }
+  return owner;
+}
+
+// How many Progressive Upgrade items a tier needs (the APWorld's rule: _create_upgrade_locations).
+int Needed(const std::string& owner, int tier, bool per_character) {
+  if (tier < kWowPowTier) return tier;
+  if (!per_character) return kWowPowTier;
+  // A character's own chain: Wow Pow follows the Soul Gem upgrade only if it has one.
+  return LocationId(owner + ": Soul Gem Upgrade") ? kWowPowTier : kSoulGemTier;
+}
+
+bool TierOpen(const std::string& owner, int tier) {
+  const bool per_character = PerCharacter();
+  if (per_character && owner.empty()) return true;  // whose chain isn't known: the game decides
+  const int have = ItemCount(per_character ? "Progressive Upgrade: " + owner : std::string("Progressive Upgrade"));
+  return have >= Needed(owner, tier, per_character);
+}
+
+void Owned(const std::string& owner, int tier) {
+  if (owner.empty()) return;
+  const std::string location = owner + ": " + SlotName(tier);
+  if (!LocationId(location) || IsChecked(location)) return;
+  if (Check(location)) REXLOG_INFO("Archipelago: \"{}\" owned, sent", location);
+}
+
+thread_local int g_last_tier = 0;
+thread_local std::chrono::steady_clock::time_point g_last_tier_at{};
+
+}  // namespace
+
+void UpgradeValueStored(uint8_t* base, uint32_t cell, uint32_t type, uint32_t target) {
+  if (!Enabled() || !GuestHeap(target) || !GuestHeap(cell)) return;
+  const uint16_t var = VarOf(base, target);
+  if (var == kVarOther || var == kVarUnknown) return;
+  if (!UpgradesanityOn()) return;
+  const uint32_t raw = LoadBE<uint32_t>(base + cell);
+  const bool is_int = type == LoadBE<uint32_t>(base + 0x826721D8u);
+  switch (var & 0xFF) {
+    case kVarUseCost:
+    case kVarReturnCost: {
+      int price = 0;
+      if (is_int) {
+        price = int32_t(raw);
+      } else {
+        float f;
+        std::memcpy(&f, &raw, sizeof f);
+        if (f > 0.f && f < 100000.f) price = int(f + 0.5f);
+      }
+      const int tier = TierOfPrice(price);
+      if (!tier) return;
+      if ((var & 0xFF) == kVarReturnCost) {
+        g_last_tier = tier;
+        g_last_tier_at = std::chrono::steady_clock::now();
+      }
+      const std::string owner = Owner();
+      if (TierOpen(owner, tier)) return;
+      if (is_int) {
+        StoreBE<uint32_t>(base + cell, 99999u);
+      } else {
+        const float locked = 99999.f;
+        uint32_t bits;
+        std::memcpy(&bits, &locked, sizeof bits);
+        StoreBE<uint32_t>(base + cell, bits);
+      }
+      static std::mutex told_mutex;
+      static std::set<std::string> told;
+      const std::string what = owner + ": " + SlotName(tier);
+      std::lock_guard lock(told_mutex);
+      if (told.insert(what).second) {
+        REXLOG_INFO("Archipelago: \"{}\" not open yet (its Progressive Upgrade hasn't arrived): price 99999", what);
+      }
+      return;
+    }
+    case kVarPurchased:
+      if (raw != 1) return;
+      if (!g_last_tier || std::chrono::steady_clock::now() - g_last_tier_at > std::chrono::seconds(10)) return;
+      Owned(Owner(), g_last_tier);
+      g_last_tier = 0;
+      return;
+    case kVarOwned:
+      if (raw == 0) return;
+      Owned(Owner(), var >> 8);
+      return;
+    default: return;
+  }
+}
+
+}  // namespace giantsrecomp::ap

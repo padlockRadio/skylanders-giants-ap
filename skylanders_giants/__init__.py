@@ -308,14 +308,24 @@ class SkylandersGiantsWorld(World):
 
     def _create_upgrade_locations(self, hub: Region) -> None:
         gem_chapter = {c.soul_gem: c for c in STORY if c.soul_gem}
+        per_character = self.options.upgrade_progression == self.options.upgrade_progression.option_progressive_characters
         for owner, figures in self._upgrade_owners().items():
             has_owner = HasAny(*(f.name for f in figures))
-            for slot, name in zip(upgrade_slots(figures), upgrade_locations(owner, upgrade_slots(figures))):
-                rule: Rule = has_owner
+            slots = upgrade_slots(figures)
+            for tier, (slot, name) in enumerate(zip(slots, upgrade_locations(owner, slots)), start=1):
+                # The shop sells a tier only once that many of its Progressive Upgrade items arrived (the
+                # game reads the same count): per character, its own chain in slot order; with Progressive
+                # Upgrades, one chain of MAX_TIERS for everyone (Soul Gem Upgrade 8, Wow Pow 9).
+                if per_character:
+                    rule: Rule = Has(upgrade_item(owner), tier)
+                else:
+                    rule = Has(GLOBAL_UPGRADE, {"Soul Gem Upgrade": 8, "Wow Pow": 9}.get(slot, tier))
                 if slot == "Soul Gem Upgrade":
-                    rule = rule & Has(soul_gem_item(figures[0].character))
+                    rule = rule & has_owner & Has(soul_gem_item(figures[0].character))
                 elif slot == "Wow Pow":
-                    rule = HasAny(*(f.name for f in figures if f.series2))
+                    rule = rule & HasAny(*(f.name for f in figures if f.series2))
+                else:
+                    rule = rule & has_owner
                 self._add(hub, name, rule)
 
     # Items -----------------------------------------------------------------------------------------
@@ -355,15 +365,16 @@ class SkylandersGiantsWorld(World):
         if o.upgradesanity:
             # A Soul Gem Upgrade needs its Soul Gem item.
             required += [g for g in gems if g in self._gem_owners()]
+        if o.upgradesanity:
+            # The shop is gated by these (an upgrade's location needs its tier), so all of them go in.
+            if o.upgrade_progression == o.upgrade_progression.option_progressive_upgrades:
+                required += [GLOBAL_UPGRADE] * MAX_TIERS
+            else:
+                for owner, figures in self._upgrade_owners().items():
+                    required += [upgrade_item(owner)] * len(upgrade_slots(figures))
         optional = [g for g in gems if g not in required] + treasures
         optional += [hat_item(c.name, k) for c in self.chapters for k in range(1, c.hats + 1)]
         optional += [n for c in self.chapters for n in collectible_items(c) if not n.startswith("Soul Gem (")]
-        if o.upgradesanity:
-            if o.upgrade_progression == o.upgrade_progression.option_progressive_upgrades:
-                optional += [GLOBAL_UPGRADE] * MAX_TIERS
-            else:
-                for owner, figures in self._upgrade_owners().items():
-                    optional += [upgrade_item(owner)] * len(upgrade_slots(figures))
 
         unfilled = self.multiworld.get_unfilled_locations(self.player)
         open_slots = len(unfilled)
@@ -376,7 +387,7 @@ class SkylandersGiantsWorld(World):
                 f"figure pool or no Variants.")
         room = open_slots - excluded - len(required)
         if len(optional) > room:
-            # Upgrades first, then hats and treasures: drop from the end, keep the start of each chain.
+            # Drop from the end: collectibles first, then hats, then treasures and Soul Gems.
             optional = optional[:room]
         pool = required + optional
         pool += [self.get_filler_item_name() for _ in range(open_slots - len(pool))]
