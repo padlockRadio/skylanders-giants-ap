@@ -88,6 +88,15 @@ class StartingSkylander2(TextChoice):
     default = 0
 
 
+class TeamSize(Range):
+    """Team Size per Level: in a level, each player can put on at most this many different Skylanders
+    (0: no limit). The portal menu's own option, held by the slot while it plays."""
+    display_name = "Team Size per Level"
+    range_start = 0
+    range_end = 6
+    default = 0
+
+
 class HatCap(DefaultOnToggle):
     """Skylanders can only wear hats you've received. A Skylander that joins wearing a hat you haven't
     received has it taken off. Not yet confirmed in play."""
@@ -219,13 +228,14 @@ class SkylandersGiantsOptions(PerGameCommonOptions):
     achievementsanity: Achievementsanity
     sandboxed_figures: SandboxedFigures
     sandbox_start: SandboxStart
+    team_size: TeamSize
     death_link_send: DeathLinkSend
     death_link_receive: DeathLinkReceive
 
 
 option_groups = [
     OptionGroup("Figures", [FigurePool, Variants, StartingGiant, StartingSkylander1, StartingSkylander2]),
-    OptionGroup("Progression", [LevelCap, HatCap, GoldXpBoosts]),
+    OptionGroup("Progression", [LevelCap, HatCap, GoldXpBoosts, TeamSize]),
     OptionGroup("Sanities", [Chestsanity, Achievementsanity, Upgradesanity, UpgradeProgression]),
     OptionGroup("Death Link", [DeathLinkSend]),
 ]

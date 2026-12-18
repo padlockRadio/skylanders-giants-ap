@@ -87,6 +87,11 @@ typedef struct GiantsModHost {
      (the first 4 bytes, big-endian) and its total XP from its save data. 0 when the slot is empty,
      there is no emulated portal, or the figure has no save data yet. */
   int (*portal_figure_xp)(int slot, uint32_t* uid, uint32_t* xp);
+  /* The portal menu's run rules held by the mod while `active` (an Archipelago slot): no Soul Gem
+     run, every figure listed (not only owned ones), `team_size` Skylanders per level (0 off, 1 to
+     6); the menu shows them and doesn't change them. `active` 0 hands them back to its options.
+     Check host->size before using it: older games lack it. */
+  void (*portal_rules)(int active, int team_size);
 } GiantsModHost;
 
 /* What a mod wants to hear. The game zeroes it and sets `size` before GiantsModInit; the mod fills

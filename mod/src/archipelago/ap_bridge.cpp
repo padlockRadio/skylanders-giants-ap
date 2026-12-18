@@ -7,6 +7,7 @@
 #include <chrono>
 #include <condition_variable>
 #include <deque>
+#include <cstddef>
 #include <fstream>
 #include <mutex>
 #include <sstream>
@@ -222,6 +223,22 @@ void Push(std::vector<Popup>& out, Popup popup) {
   out.push_back(std::move(popup));
 }
 
+// The portal menu's run rules while a slot is known (2026-12-18, Dylan: "Sync the team size per
+// level option in the figure menu as an AP option. Force disable soul gem run, and only my
+// figures"): no Soul Gem run (it would lock figures the multiworld frees), every figure listed
+// (received figures the player has no file of are virtual ones), and the slot's Team Size.
+void ApplyPortalRules(bool active, const std::unordered_map<std::string, std::string>& session) {
+  const GiantsModHost* host = Host();
+  if (!host || host->size < offsetof(GiantsModHost, portal_rules) + sizeof(host->portal_rules) || !host->portal_rules) return;
+  int team = 0;
+  if (auto it = session.find("slot_data.team_size"); it != session.end()) team = int(ToInt(it->second));
+  static int last_active = -1, last_team = -1;
+  if (last_active == int(active) && last_team == team) return;
+  last_active = int(active);
+  last_team = team;
+  host->portal_rules(active ? 1 : 0, team);
+}
+
 // session.txt: which slot, and its folder.
 void PollSession() {
   const fs::path path = g->base / "session.txt";
@@ -256,6 +273,7 @@ void PollSession() {
     g->pool = std::move(pool);
     g->session = std::move(session);
     UpdateLevelCap();
+    ApplyPortalRules(!folder.empty(), g->session);
     if (!folder.empty() && folder != g->folder) {
       g->folder = folder;
       g->item_counts.clear();
