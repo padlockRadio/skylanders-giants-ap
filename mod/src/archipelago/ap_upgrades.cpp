@@ -27,6 +27,7 @@
 
 #include "archipelago/ap_upgrades.h"
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <chrono>
@@ -43,6 +44,7 @@
 
 #include "archipelago/ap_bridge.h"
 #include "archipelago/ap_deathlink.h"
+#include "archipelago/ap_gold.h"
 #include "archipelago/ap_state.h"
 
 namespace giantsrecomp::ap {
@@ -184,9 +186,15 @@ void UpgradeValueStored(uint8_t* base, uint32_t cell, uint32_t type, uint32_t ta
   if ((var & 0xFF) == kVarMoney) {
     if (!is_int) return;
     FigurePlaced();  // Death Link: a Skylander is standing again
-    if (!RewardsPending()) return;
-    const int64_t gold = TakeGold("the Skylander's gold");
-    if (gold > 0) StoreBE<uint32_t>(base + cell, uint32_t(int32_t(raw) + int32_t(gold)));
+    int32_t money = int32_t(raw);
+    if (RewardsPending()) {
+      const int64_t gold = TakeGold("the Skylander's gold");
+      if (gold > 0) {
+        money = int32_t(std::min<int64_t>(65000, money + gold));
+        StoreBE<uint32_t>(base + cell, uint32_t(money));
+      }
+    }
+    NoteMoney(money);  // the live gold counter's search (ap_gold.h)
     return;
   }
   if (!UpgradesanityOn()) return;

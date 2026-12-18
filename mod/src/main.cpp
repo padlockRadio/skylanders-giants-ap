@@ -18,6 +18,7 @@
 #include "archipelago/ap_bridge.h"
 #include "archipelago/ap_collection.h"
 #include "archipelago/ap_deathlink.h"
+#include "archipelago/ap_gold.h"
 #include "archipelago/ap_upgrades.h"
 #include "archipelago/ap_ids.h"
 #include "archipelago/ap_level_cap.h"
@@ -96,7 +97,8 @@ double Bonus(int kind, double factor) {
   return double(TakeXp()) / factor;
 }
 
-int WantsAwards() { return RewardsPending() || LevelCap() > 0 || Boosts() > 0 ? 1 : 0; }
+// Always: the live gold counter's search follows every gold award (ap_gold.h).
+int WantsAwards() { return 1; }
 
 double AwardBefore(int kind, double amount, double factor, int whole) {
   amount = Boost(kind, amount, whole != 0);
@@ -111,6 +113,7 @@ double AwardBefore(int kind, double amount, double factor, int whole) {
 }
 
 double AwardAfter(int kind, double amount, double factor) {
+  if (kind == GIANTS_MOD_AWARD_GOLD) NoteGoldAward(amount);  // the live gold counter's search
   if (kind != GIANTS_MOD_AWARD_XP || LevelCap() <= 0 || !(factor > 0.0) || !(amount > 0.0)) return amount;
   return CapXpAward(amount * factor) / factor;
 }
@@ -166,7 +169,10 @@ int OnFigureLocked(uint16_t toy, uint16_t variant, int german, char* why, size_t
   return 1;
 }
 
-void OnShutdown() { StopBridge(); }
+void OnShutdown() {
+  StopGold();
+  StopBridge();
+}
 
 std::filesystem::path FromUtf8(const char* text) {
   const std::string s = text ? text : "";
@@ -199,6 +205,7 @@ extern "C" GIANTS_MOD_EXPORT int GiantsModInit(const GiantsModHost* host, Giants
     return 1;
   }
   InstallBridge(UserDataFolder(), [] { ShowPopups(); });
+  StartGold();
   events->script_assign = OnScriptAssign;
   events->script_value_stored = OnScriptValueStored;
   events->macro_used = OnMacroUsed;

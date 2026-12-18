@@ -53,6 +53,8 @@ int ItemCount(std::string_view name);
 // (multiplier_cheats_hook.cpp), so the game adds and saves them to the Skylander as its own. Whether any
 // is waiting (cheap, any thread), and taking all of it (marked paid, kept in shown.txt).
 bool RewardsPending();
+// The gold waiting, without taking it.
+int64_t GoldWaiting();
 // `where` names the award it went to, for the log.
 int64_t TakeGold(const char* where = "a gold pickup");
 int64_t TakeXp();

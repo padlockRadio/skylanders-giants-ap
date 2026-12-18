@@ -494,6 +494,12 @@ int LevelCap() { return g ? g_level_cap.load(std::memory_order_relaxed) : 0; }
 
 bool RewardsPending() { return g && g_rewards_pending.load(std::memory_order_relaxed); }
 
+int64_t GoldWaiting() {
+  if (!RewardsPending()) return 0;
+  std::lock_guard lock(g->mutex);
+  return std::max<int64_t>(0, g->gold_received - g->gold_given);
+}
+
 int64_t TakeGold(const char* where) {
   if (!RewardsPending()) return 0;
   std::lock_guard lock(g->mutex);
