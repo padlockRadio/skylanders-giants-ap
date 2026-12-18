@@ -137,9 +137,11 @@ std::string Owner() {
 
 // Whether a tier is for sale (the APWorld's rule: _create_upgrade_locations): Upgrade 1-7 once that
 // many Progressive Upgrade items arrived; Wow Pow once "Wow Pow (<character>)" arrived; the Soul Gem
-// upgrade always (its Soul Gem item opens it, and the game itself asks for the gem).
+// upgrade once "Soul Gem (<character>)" arrived (the game itself also asks for the gem).
 bool TierOpen(const std::string& owner, int tier) {
-  if (tier == kSoulGemTier) return true;
+  // The Soul Gem upgrade: its Soul Gem item (play test 2026-12-18: the gem picked up in its level let
+  // the game sell Ninjini's before "Soul Gem (Ninjini)" arrived).
+  if (tier == kSoulGemTier) return owner.empty() || HasItem("Soul Gem (" + owner + ")");
   if (tier == kWowPowTier) return owner.empty() || HasItem("Wow Pow (" + owner + ")");
   const bool per_character = PerCharacter();
   if (per_character && owner.empty()) return true;  // whose chain isn't known: the game decides
