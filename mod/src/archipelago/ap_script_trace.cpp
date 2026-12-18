@@ -70,6 +70,16 @@ constexpr std::string_view kPrefixes[] = {
     "UI - TR - ",
     "Card Game - Award Card Data",
     "Arena - Set XPs for Challenge Arenas",
+    // Persephone's upgrade shop (2026-12-18: a purchase left no trace with the prefixes above).
+    "Portal - Upgrade UI",
+    "Portal - Minion Upgrade",
+    "Minion - Get Upgrade",
+    "Minion - Upgrade UI",
+    "Save - Get/Set Minion Upgrade",
+    "Save - Get/Set Money",
+    "Save - Money",
+    "UI - Upgrade",
+    "Upgrade - ",
 };
 
 bool GuestHeap(uint32_t a) { return a >= 0x40000000u && a <= 0xBFFFFF00u; }
@@ -197,7 +207,8 @@ namespace {
 bool PickupWord(std::string_view name) {
   static constexpr std::string_view kWords[] = {"chest", "treasure", "hat", "tablet", "scroll", "fairy",
                                                 "charm", "sapphire", "gem", "card", "stone", "objective",
-                                                "star", "collected", "found", "widget", "challenge"};
+                                                "star", "collected", "found", "widget", "challenge",
+                                                "upgrade", "purchase", "money", "price", "cost"};
   std::string lower(name.substr(0, 120));
   for (char& ch : lower) ch = char(std::tolower(static_cast<unsigned char>(ch)));
   for (std::string_view w : kWords) {
