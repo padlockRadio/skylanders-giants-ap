@@ -53,7 +53,7 @@ std::string_view NameAt(const uint8_t* base, uint32_t name) {
 
 Kind KindOfMacro(std::string_view name) {
   // Hat Cap (0.0.12): the hat a Skylander wears when it joins, from its figure ("input hat index").
-  if (name == "Minion - Hat - Equip Minion Hat In Startup") return kHatWorn;
+  if (name == "Minion - Hat - Equip Minion Hat In Startup" || name == "Game - Equip Minion Hat") return kHatWorn;
   constexpr std::string_view kPrefix = "Save - Collection Get/Set - ";
   if (name.substr(0, kPrefix.size()) != kPrefix) return kNone;
   const std::string_view kind = name.substr(kPrefix.size());
@@ -264,8 +264,20 @@ void CollectionValueStored(uint8_t* base, uint32_t cell, uint32_t type, uint32_t
   const Pending pending = g_pending;
   g_pending = {};
   // A parameter's own value slot is its own type (sub_821C8930 passes it as both).
-  if (target != target_type || !type) return;
   const uint32_t int_type = LoadBE<uint32_t>(base + 0x826721D8u);
+  if (pending.kind == kHatWorn) {
+    // Hat Cap wasn't seen working in play (2026-12-18, no "taken off" line): say what the hook sees,
+    // once per value, so the next play test shows whether this is the hat being equipped.
+    static std::mutex seen_mutex;
+    static std::unordered_set<uint64_t> seen;
+    const uint32_t raw = LoadBE<uint32_t>(base + cell);
+    std::lock_guard lock(seen_mutex);
+    if (seen.insert(uint64_t(raw) << 1 | (type == int_type)).second) {
+      REXLOG_INFO("Archipelago: Hat Cap hook: hat index {} (int: {}, own slot: {})", int32_t(raw),
+                  type == int_type, target == target_type);
+    }
+  }
+  if (target != target_type || !type) return;
   if (type != int_type) return;
   const int32_t value = int32_t(LoadBE<uint32_t>(base + cell));
   if (pending.kind == kHatWorn) {

@@ -131,7 +131,32 @@ PICKUP_NEEDS: dict[str, dict[str, tuple[tuple[str, ...], ...]]] = {
 # locations fill in opening order). The game side answers the hat menu and Hat Cap from it, so a
 # received hat counts before its box is opened. Filled in as the ids are read; a chapter missing here
 # falls back to the boxes opened in the slot (pickups.txt).
-HAT_IDS: dict[str, tuple[int, ...]] = {
-    # Play tests 2026-12-17 (pickups.txt of two slots): the three boxes of Level_213_Tutotial.
-    "Time of the Giants": (83, 65, 54),
+# Each chapter's hats, by name and the hat's id on a figure (the hat table of the community's
+# Skylander figure format, NefariousTechSupport/Runes Docs/SkylanderFormat.md "Hat value"). The
+# names are from the community wiki's chapter pages (the hats found in the level, not the ones sold
+# in the store); Bringing Order to Chaos isn't there yet. The game's own "hat id" is the figure's id
+# minus 1 (as the Runes table notes for Giants' files): play tests 2026-12-17 read 83, 65 and 54 in
+# Time of the Giants, its Flower Fairy Hat (84), Turban (66) and Paper Fast Food Hat (55).
+HATS: dict[str, tuple[tuple[str, int], ...]] = {
+    "Time of the Giants": (("Flower Fairy Hat", 84), ("Turban", 66), ("Paper Fast Food Hat", 55)),
+    "Junkyard Isles": (("Police Siren Hat", 57), ("Biter Hat", 87)),
+    "Rumbletown": (("Pilgrim Hat", 56), ("Carrot Hat", 70)),
+    "Cutthroat Carnival": (("Lampshade Hat", 52), ("Mariachi Hat", 53)),
+    "Glacier Gully": (("Purple Fedora", 58), ("Firefighter Helmet", 50)),
+    "Secret Vault of Secrets": (("Officer Cap", 49), ("Archer Hat", 59)),
+    "Wilikin Village": (("Toy Soldier Hat", 79), ("Fishing Hat", 73)),
+    "Troll Home Security": (("Sombrero", 89), ("Pants Hat", 77)),
+    "Kaos' Castle": (("Princess Hat", 78), ("Graduation Hat", 51)),
+    "Aerial Attack!": (("Sailor Hat", 62), ("Nefertiti", 75)),
+    "Drill-X's Big Rig": (("Safari Hat", 61), ("Traffic Cone Hat", 65)),
+    "Molekin Mountain": (("Battle Helmet", 67), ("Trucker Hat", 80)),
+    "The Oracle": (("Umbrella Hat", 81), ("Bowling Pin Hat", 48)),
+    "The Autogyro Adventure": (("Future Hat", 74), ("Bottle Cap Hat", 68)),
+    "Lost City of Arkus": (("Funnel Hat", 85), ("Atom Hat", 88)),
+    "Empire of Ice": (("Santa Hat", 35), ("Cossack Hat", 42)),
+    "Pirate Seas": (("Pirate Hat", 6), ("Pirate Doo Rag", 41)),
+    "Darklight Crypt": (("Chef Hat", 21), ("Pumpkin Hat", 40)),
+    "Dragon's Peak": (("Winged Hat", 30), ("Royal Crown", 24)),
 }
+# The game's hat ids, per chapter in HATS order.
+HAT_IDS: dict[str, tuple[int, ...]] = {c: tuple(fig - 1 for _, fig in hats) for c, hats in HATS.items()}

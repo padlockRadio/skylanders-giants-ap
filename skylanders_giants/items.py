@@ -4,7 +4,7 @@ from importlib import resources
 
 from BaseClasses import Item, ItemClassification
 
-from .data.levels import PACKS, STORY, late_hats
+from .data.levels import HATS, PACKS, STORY, late_hats
 
 GAME = "Skylanders Giants"
 BASE_ID = 2_208_000_000
@@ -112,7 +112,9 @@ STORY_TREASURES = frozenset(legendary_treasure_item(c.name) for c in STORY if c.
 
 
 def hat_item(chapter_name: str, k: int) -> str:
-    return f"Hat ({chapter_name} #{k})"
+    """A hat's item: its own name (data/levels.py HATS), or "Hat (<chapter> #k)" where it isn't known."""
+    hats = HATS.get(chapter_name, ())
+    return hats[k - 1][0] if k <= len(hats) else f"Hat ({chapter_name} #{k})"
 
 
 def story_scroll_item(chapter_name: str) -> str:
@@ -163,6 +165,7 @@ def _all_item_names() -> list[str]:
 
 
 ITEM_NAME_TO_ID = {name: BASE_ID + i for i, name in enumerate(_all_item_names())}
+HAT_ITEMS = frozenset(hat_item(c.name, k) for c in STORY + PACKS for k in range(1, c.hats + 1))
 
 ITEM_GROUPS = {
     "Skylanders": {f.name for f in FIGURES if f.kind == "skylander"},
@@ -172,7 +175,7 @@ ITEM_GROUPS = {
     "Sidekicks": {f.name for f in FIGURES if f.kind == "sidekick"},
     "Chapter Unlocks": {PROGRESSIVE_CHAPTER},
     "Legendary Treasures": {n for n in ITEM_NAME_TO_ID if n.startswith("Legendary Treasure (")},
-    "Hats": {n for n in ITEM_NAME_TO_ID if n.startswith("Hat (")},
+    "Hats": set(HAT_ITEMS),
     "Soul Gems": {n for n in ITEM_NAME_TO_ID if n.startswith("Soul Gem (")},
     "Wow Pows": {n for n in ITEM_NAME_TO_ID if n.startswith("Wow Pow (")},
     "Story Scrolls": {n for n in ITEM_NAME_TO_ID if n.startswith("Story Scroll (")},
@@ -198,6 +201,8 @@ def classification(name: str, legendary_goal: bool) -> ItemClassification:
         return ItemClassification.progression if legendary_goal and name in STORY_TREASURES else ItemClassification.useful
     if name.startswith(("Progressive Upgrade", "Wow Pow (")):
         return ItemClassification.progression  # the shop's tiers are gated by them (Upgradesanity)
+    if name in HAT_ITEMS:
+        return ItemClassification.useful
     if name.startswith(("Hat (", "Soul Gem (", "Story Scroll (", "Winged Sapphire (",
                         "Luck-O-Tron Wheel (")):
         return ItemClassification.useful
