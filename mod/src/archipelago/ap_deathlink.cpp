@@ -17,6 +17,7 @@
 #include <array>
 #include <atomic>
 #include <chrono>
+#include <cstddef>
 #include <string_view>
 
 #include "host.h"
@@ -72,6 +73,13 @@ void DeathMacroUsed(uint8_t* base, uint32_t def) {
       REXLOG_INFO("Archipelago: a Skylander fell (Death Link: figure)");
       return;
     case kRestartConfirm: {
+      // The chapter starts over with the same level name: the portal menu's "needs a break" marks
+      // and teams go (play test 2026-12-18: they stayed after the restart).
+      if (const GiantsModHost* host = Host();
+          host && host->size >= offsetof(GiantsModHost, portal_level_restarted) + sizeof(host->portal_level_restarted) &&
+          host->portal_level_restarted) {
+        host->portal_level_restarted();
+      }
       if (!g_down.exchange(false, std::memory_order_relaxed)) return;
       const int64_t now = NowMs();
       if (now - g_last_game_over_ms.exchange(now, std::memory_order_relaxed) < 5000) return;

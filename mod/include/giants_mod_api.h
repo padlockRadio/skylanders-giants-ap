@@ -92,6 +92,9 @@ typedef struct GiantsModHost {
      6); the menu shows them and doesn't change them. `active` 0 hands them back to its options.
      Check host->size before using it: older games lack it. */
   void (*portal_rules)(int active, int team_size);
+  /* The level starts over (a chapter restart, which keeps the level's name): the portal menu's
+     out-of-health marks and this level's teams go. Check host->size: older games lack it. */
+  void (*portal_level_restarted)(void);
 } GiantsModHost;
 
 /* What a mod wants to hear. The game zeroes it and sets `size` before GiantsModInit; the mod fills
