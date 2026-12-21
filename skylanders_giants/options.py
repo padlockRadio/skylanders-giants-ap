@@ -146,7 +146,8 @@ class GoldXpBoosts(Range):
 
 
 class Chestsanity(Toggle):
-    """Every treasure chest is a check (up to 4 a chapter). The game reports them; not yet confirmed in play."""
+    """Every treasure chest is a check (up to 4 a chapter). The game reports them; not yet confirmed in play.
+    If disabled, only as many chests are checks as the seed needs to hold all its figures and hats."""
     display_name = "Chestsanity"
 
 

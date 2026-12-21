@@ -17,7 +17,8 @@ figures are items, and unlocking the base unlocks its variants.
 With Hat Cap, Skylanders can only wear hats you've received: a Skylander that joins wearing one you
 haven't received has it taken off. The figure itself keeps its hat, which shows again once received.
 That goes for the hats the shops sell as well: buying one is its check, wearing it needs its item.
-A seed with more items than checks leaves some hats out; those can be worn once found or bought.
+Every hat that is a check is an item too, in every seed. With many figures there can be more of those than
+checks; then some treasure chests are checks even without Chestsanity.
 
 ## What is the goal?
 

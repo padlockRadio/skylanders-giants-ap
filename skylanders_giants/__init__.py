@@ -230,12 +230,30 @@ class SkylandersGiantsWorld(World):
         if o.achievementsanity:
             self._create_achievement_locations(hub)
 
+        if not o.chestsanity:
+            self._add_chests_for_items()
+
         final = STORY[-1]
         victory = SkylandersGiantsLocation(self.player, "Kaos Defeated", None, self.multiworld.get_region(final.name, self.player))
         victory.place_locked_item(SkylandersGiantsItem(VICTORY, ItemClassification.progression, None, self.player))
         victory.parent_region.locations.append(victory)
         need = min(o.skylanders_for_kaos.value, len([f for f in self.pool_figures if f.kind == "skylander"]))
         self.set_rule(victory, HasFromList(*(f.name for f in self.pool_figures if f.kind == "skylander"), count=need))
+
+    def _open_slots(self) -> int:
+        """Checks that can hold any item. Excluded ones (the hard achievements) only take filler."""
+        return sum(1 for loc in self.multiworld.get_unfilled_locations(self.player)
+                   if loc.progress_type != LocationProgressType.EXCLUDED)
+
+    def _add_chests_for_items(self) -> None:
+        """Without Chestsanity: treasure chests become checks after all, as many as the required items
+        (every hat among them) are short of. Every chapter's first chest opened, then the second..."""
+        short = len(self._required_items()) - self._open_slots()
+        chests = [(k, c, name, rule) for c in self.chapters for names in (chapter_locations(c)["chest"],)
+                  for k, (name, rule) in enumerate(zip(names, self.pickup_rules(c, "chest", names)))]
+        chests.sort(key=lambda chest: chest[0])
+        for _, c, name, rule in chests[:max(0, short)]:
+            self._add(self.multiworld.get_region(c.name, self.player), name, rule)
 
     def _create_shop_locations(self, hub: Region) -> None:
         """The hats Auric and Hatterson sell, each a check of its own."""
@@ -367,33 +385,10 @@ class SkylandersGiantsWorld(World):
         # could run out of room before anything opened (about 1 seed in 20).
         self.multiworld.local_early_items[self.player][PROGRESSIVE_CHAPTER] = 1
 
-        required = [f.name for f in self.pool_figures if f not in self.starting_figures]
-        required += [PROGRESSIVE_CHAPTER] * (len(STORY) - 1)
-        if o.level_cap:
-            required += [LEVEL_CAP_ITEM] * LEVEL_CAP_ITEMS
+        required = self._required_items()
+        gems = self._gem_items()
         treasures = [legendary_treasure_item(c.name) for c in self.chapters if c.legendary_treasures]
-        if o.goal == o.goal.option_legendary_treasures:
-            # Only the story's treasures count toward the goal (the client counts those 16), so only
-            # they are required; the adventure packs' stay optional like any other treasure.
-            goal_treasures = self._goal_treasures()
-            required += goal_treasures
-            treasures = [t for t in treasures if t not in goal_treasures]
-        gems = [soul_gem_item(c.soul_gem) for c in self.chapters if c.soul_gem]
-        if o.upgradesanity:
-            # A Soul Gem Upgrade needs its Soul Gem item.
-            required += [g for g in gems if g in self._gem_owners()]
-        if o.upgradesanity:
-            # The shop is gated by these (an upgrade's location needs its tier), so all of them go in.
-            if o.upgrade_progression == o.upgrade_progression.option_progressive_upgrades:
-                required += [GLOBAL_UPGRADE] * MAX_TIERS
-            else:
-                for owner, figures in self._upgrade_owners().items():
-                    required += [upgrade_item(owner)] * MAX_TIERS
-            required += [wow_pow_item(owner) for owner, figures in self._upgrade_owners().items()
-                         if "Wow Pow" in upgrade_slots(figures)]
-        optional = [g for g in gems if g not in required] + treasures
-        optional += [hat_item(c.name, k) for c in self.chapters for k in range(1, c.hats + 1)]
-        optional += SHOP_HAT_ITEMS
+        optional = [name for name in gems + treasures if name not in required]
         optional += [n for c in self.chapters for n in collectible_items(c) if not n.startswith("Soul Gem (")]
 
         unfilled = self.multiworld.get_unfilled_locations(self.player)
@@ -407,15 +402,47 @@ class SkylandersGiantsWorld(World):
                 f"figure pool or no Variants.")
         room = open_slots - excluded - len(required)
         if len(optional) > room:
-            # Drop from the end: collectibles first, then hats, then treasures and Soul Gems.
+            # Drop from the end: collectibles first, then treasures and Soul Gems.
             optional = optional[:room]
         pool = required + optional
-        # The game's hat ids whose item didn't fit: Hat Cap lets those be worn once found or bought.
+        # The game's hat ids without an item (the adventure packs' with Giants Releases): Hat Cap lets
+        # those be worn once found.
         names = {hat_id: hat_item(c, k) for c, ids in HAT_IDS.items() for k, hat_id in enumerate(ids, 1)}
         names |= {figure_id - 1: hat for hats in SHOP_HATS.values() for hat, figure_id in hats}
         self.hats_without_item = sorted(hat_id for hat_id, hat in names.items() if hat not in pool)
         pool += [self.get_filler_item_name() for _ in range(open_slots - len(pool))]
         self.multiworld.itempool += [self.create_item(name) for name in pool]
+
+    def _gem_items(self) -> list[str]:
+        return [soul_gem_item(c.soul_gem) for c in self.chapters if c.soul_gem]
+
+    def _required_items(self) -> list[str]:
+        """The items every seed has: what the logic asks for, and every hat (as many as there are hat
+        checks). Anything else gives way when there are more items than checks."""
+        o = self.options
+        required = [f.name for f in self.pool_figures if f not in self.starting_figures]
+        required += [PROGRESSIVE_CHAPTER] * (len(STORY) - 1)
+        if o.level_cap:
+            required += [LEVEL_CAP_ITEM] * LEVEL_CAP_ITEMS
+        if o.goal == o.goal.option_legendary_treasures:
+            # Only the story's treasures count toward the goal (the client counts those 16), so only
+            # they are required; the adventure packs' stay optional like any other treasure.
+            required += self._goal_treasures()
+        if o.upgradesanity:
+            # A Soul Gem Upgrade needs its Soul Gem item.
+            required += [g for g in self._gem_items() if g in self._gem_owners()]
+        if o.upgradesanity:
+            # The shop is gated by these (an upgrade's location needs its tier), so all of them go in.
+            if o.upgrade_progression == o.upgrade_progression.option_progressive_upgrades:
+                required += [GLOBAL_UPGRADE] * MAX_TIERS
+            else:
+                for owner, figures in self._upgrade_owners().items():
+                    required += [upgrade_item(owner)] * MAX_TIERS
+            required += [wow_pow_item(owner) for owner, figures in self._upgrade_owners().items()
+                         if "Wow Pow" in upgrade_slots(figures)]
+        required += [hat_item(c.name, k) for c in self.chapters for k in range(1, c.hats + 1)]
+        required += SHOP_HAT_ITEMS
+        return required
 
     def _gem_owners(self) -> set[str]:
         """Soul Gem items an upgrade location asks for."""

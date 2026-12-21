@@ -35,16 +35,33 @@ class TestHats(unittest.TestCase):
             self.assertEqual(pool.count(hat), 1, hat)
         self.assertEqual(world.fill_slot_data()["shop_hats"], 1)
 
-    def test_hats_without_item(self) -> None:
-        """The game is told exactly the hats whose item the pool had no room for."""
+    def test_every_hat_has_its_item(self) -> None:
+        """One item for each hat check, whatever the options; chests make up for checks that lack."""
+        from itertools import product
         from ..data.levels import HAT_IDS, HATS, SHOP_HATS
-        for options in ({}, {"variants": True}, {"level_cap": True}, {"chestsanity": True, "achievementsanity": True}):
+        from ..items import HAT_ITEMS, hat_item
+        self.assertEqual(set(HAT_IDS), set(HATS))
+        for pool, variants, cap, goal, upgrades in product((0, 1), repeat=5):
+            options = {"figure_pool": pool, "variants": variants, "level_cap": cap, "goal": goal,
+                       "upgradesanity": upgrades}
             with self.subTest(options):
                 multiworld = generate([options], 1)
-                pool = {item.name for item in multiworld.itempool}
-                missing = {fig - 1 for hats in (*HATS.values(), *SHOP_HATS.values()) for name, fig in hats if name not in pool}
-                self.assertEqual(set(multiworld.worlds[1].fill_slot_data()["hats_without_item"]), missing)
-        self.assertEqual(set(HAT_IDS), set(HATS))
+                world = multiworld.worlds[1]
+                expected = [hat_item(c.name, k) for c in world.chapters for k in range(1, c.hats + 1)]
+                expected += [name for hats in SHOP_HATS.values() for name, _ in hats]
+                self.assertEqual(sorted(i.name for i in multiworld.itempool if i.name in HAT_ITEMS), sorted(expected))
+                hats = [loc for loc in multiworld.get_locations(1) if ": Hat " in loc.name or "'s Shop: " in loc.name]
+                self.assertEqual(len(hats), len(expected))
+                # What the game is told has no item: only the packs' hats, when their packs aren't in the seed.
+                ids = {fig - 1: name for hats in (*HATS.values(), *SHOP_HATS.values()) for name, fig in hats}
+                self.assertEqual({ids[i] for i in world.fill_slot_data()["hats_without_item"]},
+                                 set(ids.values()) - set(expected))
+
+    def test_chests_only_as_needed(self) -> None:
+        chests = [sum(": Chest " in loc.name for loc in generate([options], 1).get_locations(1))
+                  for options in ({}, {"figure_pool": 1}, {"chestsanity": True})]
+        self.assertEqual(chests[:2], [2, 0])
+        self.assertGreater(chests[2], 52)
 
     def test_shop_hats_need_their_shop(self) -> None:
         from BaseClasses import CollectionState
