@@ -1,7 +1,7 @@
 from BaseClasses import Location
 
 from .data.achievements import ACHIEVEMENTS, achievement_location
-from .data.levels import ARENAS, HEROIC_CHALLENGES, HUB_SKYSTONES, PACKS, STORY, Chapter, late_hats
+from .data.levels import ARENAS, HEROIC_CHALLENGES, HUB_SKYSTONES, PACKS, SHOP_HATS, STORY, Chapter, late_hats
 from .items import CHARACTERS, FIGURES, GAME, upgrade_slots
 
 BASE_ID = 2_208_100_000
@@ -36,6 +36,11 @@ HEROIC_LOCATIONS = [f"Heroic Challenge {k}" for k in range(1, HEROIC_CHALLENGES 
 ARENA_LOCATIONS = [f"{arena}: Challenge {k}" for arena, count in ARENAS for k in range(1, count + 1)]
 
 
+def shop_hat_location(shop: str, hat: str) -> str:
+    """The check for buying `hat` in a shop of data/levels.py SHOP_HATS (a chapter's is Auric's)."""
+    return f"{shop}: {hat}" if shop.startswith(HUB) else f"{shop}: Auric's Shop: {hat}"
+
+
 def upgrade_locations(owner: str, slots: list[str]) -> list[str]:
     return [f"{owner}: {slot}" for slot in slots]
 
@@ -54,6 +59,7 @@ def _all_location_names() -> list[str]:
         if f.kind == "skylander":
             names += upgrade_locations(f.name, upgrade_slots([f]))
     names += late  # hats found in 0.0.9: last, so no earlier id moves
+    names += [shop_hat_location(shop, hat) for shop, hats in SHOP_HATS.items() for hat, _ in hats]  # 0.0.15
     return list(dict.fromkeys(names))
 
 

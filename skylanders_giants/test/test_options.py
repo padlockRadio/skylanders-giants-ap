@@ -12,6 +12,52 @@ class TestHats(unittest.TestCase):
         self.assertIn("Rumbletown: Hat 2", hats)
         self.assertIn("Time of the Giants: Hat 3", hats)
 
+    def test_shop_hats_are_their_own(self) -> None:
+        """A hat is sold or found, never both: each has one id, one item and one check."""
+        from ..data.levels import HAT_IDS, HATS, SHOP_HATS
+        from ..items import HAT_ITEMS, SHOP_HAT_ITEMS
+        from ..locations import shop_hat_location
+        found = [i for ids in HAT_IDS.values() for i in ids]
+        sold = [fig - 1 for hats in SHOP_HATS.values() for _, fig in hats]
+        self.assertEqual(len(set(found + sold)), len(found) + len(sold))
+        self.assertEqual(len(sold), 44)
+        self.assertFalse(set(SHOP_HAT_ITEMS) & {name for hats in HATS.values() for name, _ in hats})
+        self.assertTrue(set(SHOP_HAT_ITEMS) <= HAT_ITEMS)
+        # Everything on: room for every item, so each shop hat is in the pool once.
+        multiworld = generate([{"chestsanity": True, "achievementsanity": True}], 1)
+        world = multiworld.worlds[1]
+        locations = {loc.name for loc in multiworld.get_locations(1)}
+        for shop, hats in SHOP_HATS.items():
+            for hat, _ in hats:
+                self.assertIn(shop_hat_location(shop, hat), locations)
+        pool = [item.name for item in multiworld.itempool]
+        for hat in SHOP_HAT_ITEMS:
+            self.assertEqual(pool.count(hat), 1, hat)
+        self.assertEqual(world.fill_slot_data()["shop_hats"], 1)
+
+    def test_hats_without_item(self) -> None:
+        """The game is told exactly the hats whose item the pool had no room for."""
+        from ..data.levels import HAT_IDS, HATS, SHOP_HATS
+        for options in ({}, {"variants": True}, {"level_cap": True}, {"chestsanity": True, "achievementsanity": True}):
+            with self.subTest(options):
+                multiworld = generate([options], 1)
+                pool = {item.name for item in multiworld.itempool}
+                missing = {fig - 1 for hats in (*HATS.values(), *SHOP_HATS.values()) for name, fig in hats if name not in pool}
+                self.assertEqual(set(multiworld.worlds[1].fill_slot_data()["hats_without_item"]), missing)
+        self.assertEqual(set(HAT_IDS), set(HATS))
+
+    def test_shop_hats_need_their_shop(self) -> None:
+        from BaseClasses import CollectionState
+        multiworld = generate([{}], 1)
+        world = multiworld.worlds[1]
+        state = CollectionState(multiworld)
+        names = ("Junkyard Isles: Auric's Shop: Cowboy Hat", "Dread-Yacht: Hatterson's Shop: Straw Hat")
+        for name in names:
+            self.assertFalse(multiworld.get_location(name, 1).can_reach(state), name)
+        state.collect(world.create_item("Progressive Chapter Unlock"), prevent_sweep=True)
+        for name in names:
+            self.assertTrue(multiworld.get_location(name, 1).can_reach(state), name)
+
 
 class TestNotInGameYet(unittest.TestCase):
     """Options GiantsRecomp has no checks or effects for are turned off, whatever a YAML says."""

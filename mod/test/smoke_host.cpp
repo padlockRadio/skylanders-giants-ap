@@ -260,10 +260,10 @@ int main(int argc, char** argv) {
   g_events = events;
   const fs::path capped = root / "user" / "Archipelago" / "seed_2";
   fs::create_directories(capped);
-  { std::ofstream(capped / "items.txt") << "0\t1\tTurban\tFriend\tSomewhere\t0\n1\t2\tProgressive Upgrade\tFriend\tSomewhere\t1\n2\t3\tProgressive Chapter Unlock\tFriend\tSomewhere\t1\n"; }
+  { std::ofstream(capped / "items.txt") << "0\t1\tTurban\tFriend\tSomewhere\t0\n1\t2\tProgressive Upgrade\tFriend\tSomewhere\t1\n2\t3\tProgressive Chapter Unlock\tFriend\tSomewhere\t1\n3\t4\tFez\tFriend\tSomewhere\t0\n"; }
   { std::ofstream(root / "user" / "Archipelago" / "session.txt")
         << "folder\tseed_2\nconnected\t1\nplayer\tMe\nslot\t1\nslot_data.hat_cap\t1\nslot_data.upgradesanity\t1\n"
-        << "slot_data.upgrade_cap\t1\nslot_data.upgrade_progression\t0\nslot_data.chapter_unlocks\t1\n"; }
+        << "slot_data.upgrade_cap\t1\nslot_data.upgrade_progression\t0\nslot_data.chapter_unlocks\t1\nslot_data.shop_hats\t1\nslot_data.hats_without_item\t31;69\n"; }
   for (int i = 0; i < 40 && SaveVal("pp_Hat", 84) != 0; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(100));
 
   // Hat Cap: a figure's hat (its id + 1) reads as none until the hat arrives; other values and writes
@@ -281,31 +281,53 @@ int main(int argc, char** argv) {
   EXPECT(Store(Variable("upgrade 1 purchased"), 1) == 1);
   EXPECT(Store(Variable("upgrade 2 purchased"), 1) == 0);
 
-  // The hat shop: a hat not bought is on sale, a bought one is gone and sends one check, once.
+  // The hat shops: a hat not bought is on sale, a bought one is gone and sends its own check, never one
+  // of the chapter's hat boxes. Bought isn't received: neither the hat menu nor Hat Cap take it for that.
   const auto Checks = [&] { return ReadAll(capped / "checks.txt"); };
+  g_level = "Level_214_Tutotial_2";
   EXPECT(Collection("Hat Collectable", -1, 21, "item def") == -1);
   Collection("Hat Collectable", 1, 21, "store item def");
-  EXPECT(Checks().find("Time of the Giants: Hat 1") != std::string::npos);
+  EXPECT(Checks().find("Junkyard Isles: Auric's Shop: Cowboy Hat") != std::string::npos);
+  EXPECT(Checks().find(": Hat ") == std::string::npos);
   EXPECT(Collection("Hat Collectable", -1, 21, "item def") == 1);
-  EXPECT(Collection("Hat Collectable", -1, 21) == -1);  // the hat menu: not received
-  EXPECT(Collection("Hat Collectable", -1, 22, "item def") == -1);
+  EXPECT(Collection("Hat Collectable", -1, 21) == -1);
+  EXPECT(SaveVal("pp_Hat", 22) == 0);
+  EXPECT(Collection("Hat Collectable", -1, 31, "item def") == -1);
   Collection("Hat Collectable", 1, 21, "store item def");
-  EXPECT(Checks().find("Time of the Giants: Hat 2") == std::string::npos);
-  g_level = "Level_Hub_2_Stage_1";  // no chapter: no check, but sold
-  Collection("Hat Collectable", 1, 22, "store item def");
-  EXPECT(Collection("Hat Collectable", -1, 22, "item def") == 1);
+  EXPECT(Checks().find(": Hat ") == std::string::npos);
+  // No item in this seed (the Plunger Head, 31): the player's once bought.
+  EXPECT(SaveVal("pp_Hat", 32) == 0);
+  Collection("Hat Collectable", 1, 31, "store item def");
+  EXPECT(SaveVal("pp_Hat", 32) == 32);
+  g_level = "Level_Hub_2_Stage_1";  // the Dread-Yacht has no chapter, but its shops' hats are checks too
+  Collection("Hat Collectable", 1, 8, "store item def");
+  EXPECT(Checks().find("Dread-Yacht: Hatterson's Shop: Straw Hat") != std::string::npos);
+  EXPECT(Collection("Hat Collectable", -1, 8, "item def") == 1);
+  // Received but not bought (the Fez): worn and in the hat menu, and still on sale for its check.
+  EXPECT(SaveVal("pp_Hat", 27) == 27);
+  EXPECT(Collection("Hat Collectable", -1, 26) == 1);
+  EXPECT(Collection("Hat Collectable", -1, 26, "item def") == -1);
   g_level = "Level_213_Tutotial";
 
   // A hat box: a check, its pop-up left out and its "Equip hat?" (stage 1) passed over; opened again
   // it sends nothing.
   const uint32_t hat_report = Macro("UI - Theatrical Report - Hat - Create"), stage = Variable("Show Player Stage");
   Collection("Hat Collectable", 1, 83);
-  EXPECT(Checks().find("Time of the Giants: Hat 2") != std::string::npos);
+  EXPECT(Checks().find("Time of the Giants: Hat 1") != std::string::npos);
   EXPECT(events.macro_used(hat_report) == 1);
   EXPECT(Store(stage, 1) == 2);
   EXPECT(Store(stage, 1) == 1);
   Collection("Hat Collectable", 1, 83);
-  EXPECT(Checks().find("Time of the Giants: Hat 3") == std::string::npos);
+  EXPECT(Checks().find("Time of the Giants: Hat 2") == std::string::npos);
+
+  // A level's hat without an item in this seed (the Carrot Hat, 69): the player's once found.
+  EXPECT(SaveVal("pp_Hat", 70) == 0);
+  g_level = "Level_201";
+  Collection("Hat Collectable", 1, 69);
+  EXPECT(Checks().find("Rumbletown: Hat 1") != std::string::npos);
+  EXPECT(SaveVal("pp_Hat", 70) == 70);
+  EXPECT(SaveVal("pp_Hat", 84) == 0);  // found above, but its item is still to come
+  g_level = "Level_213_Tutotial";
 
   // A Winged Sapphire: a check, and its "You found a Charm" left out; a Legendary Treasure's stays.
   const uint32_t charm_report = Macro("UI - Theatrical Report - Charm - Create");
@@ -380,6 +402,25 @@ int main(int argc, char** argv) {
   EXPECT(Locked(GIANTS_MOD_STAT_HAT, 84));
   EXPECT(!Locked(GIANTS_MOD_STAT_HAT, 66));
   EXPECT(!Locked(GIANTS_MOD_STAT_LEVEL, 0));
+
+  // A seed from before the shop hats' own checks: buying one sends nothing, not even a level's hat check,
+  // and it is the player's: worn with Hat Cap. One not bought stays off, though 0.0.12 filed a shop hat
+  // under its level (the Birthday Hat, id 15, as Rumbletown's Hat 2).
+  const fs::path old_seed = root / "user" / "Archipelago" / "seed_3";
+  fs::create_directories(old_seed);
+  { std::ofstream(old_seed / "items.txt") << "0\t1\tTurban\tFriend\tSomewhere\t0\n"; }
+  { std::ofstream(old_seed / "pickups.txt") << "Level_201\t15\tRumbletown: Hat 2\n"; }
+  { std::ofstream(root / "user" / "Archipelago" / "session.txt")
+        << "folder\tseed_3\nconnected\t1\nplayer\tMe\nslot\t1\nslot_data.hat_cap\t1\n"; }
+  for (int i = 0; i < 40 && SaveVal("pp_Hat", 27) != 0; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(100));
+  g_level = "Level_214_Tutotial_2";
+  EXPECT(SaveVal("pp_Hat", 22) == 0);
+  Collection("Hat Collectable", 1, 21, "store item def");
+  EXPECT(ReadAll(old_seed / "checks.txt").find("Junkyard Isles") == std::string::npos);
+  EXPECT(SaveVal("pp_Hat", 22) == 22);
+  EXPECT(Collection("Hat Collectable", -1, 21, "item def") == 1);
+  EXPECT(SaveVal("pp_Hat", 16) == 16);
+  EXPECT(SaveVal("pp_Hat", 71) == 0);
 
   events.shutdown();
   // A game from before the padlocks: the mod loads and leaves the field it doesn't have alone.

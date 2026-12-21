@@ -17,15 +17,15 @@ from worlds.AutoWorld import WebWorld, World
 from worlds.LauncherComponents import Component, Type, components, launch as launch_component
 
 from .data.achievements import ACHIEVEMENTS, achievement_location
-from .data.levels import ARENAS, PACKS, PICKUP_NEEDS, STORY, Chapter
+from .data.levels import ARENAS, PACKS, HAT_IDS, PICKUP_NEEDS, SHOP_HATS, STORY, Chapter
 from .items import (
     BOOST_ITEM, FIGURES, FIGURES_BY_NAME, PAINT_ONLY_BASE, FILLER, GAME, GLOBAL_UPGRADE, ITEM_GROUPS, ITEM_NAME_TO_ID,
-    LEVEL_CAP_ITEM, LEVEL_CAP_ITEMS, LEVEL_CAP_START, LEVEL_CAP_STEP, MAX_TIERS, PROGRESSIVE_CHAPTER, Figure, SkylandersGiantsItem,
+    LEVEL_CAP_ITEM, LEVEL_CAP_ITEMS, LEVEL_CAP_START, LEVEL_CAP_STEP, MAX_TIERS, PROGRESSIVE_CHAPTER, SHOP_HAT_ITEMS, Figure, SkylandersGiantsItem,
     classification, collectible_items, wow_pow_item, hat_item, legendary_treasure_item, soul_gem_item, upgrade_item, upgrade_slots,
 )
 from .locations import (
     ARENA_LOCATIONS, HEROIC_LOCATIONS, HUB, HUB_SKYSTONES_LOCATIONS, LOCATION_NAME_TO_ID, SkylandersGiantsLocation,
-    chapter_locations, upgrade_locations,
+    chapter_locations, shop_hat_location, upgrade_locations,
 )
 from .options import GIANTS, NOT_IN_GAME_OFF, SkylandersGiantsOptions, option_groups
 
@@ -70,6 +70,7 @@ class SkylandersGiantsWorld(World):
 
     pool_figures: list[Figure]
     starting_figures: list[Figure]
+    hats_without_item: list[int]
 
     # Generation ----------------------------------------------------------------------------------
 
@@ -211,6 +212,7 @@ class SkylandersGiantsWorld(World):
                 for name in kinds["skystones"]:
                     self._add(region, name)
 
+        self._create_shop_locations(hub)
         if o.stonesanity:
             for name in HUB_SKYSTONES_LOCATIONS:
                 self._add(hub, name)
@@ -234,6 +236,21 @@ class SkylandersGiantsWorld(World):
         victory.parent_region.locations.append(victory)
         need = min(o.skylanders_for_kaos.value, len([f for f in self.pool_figures if f.kind == "skylander"]))
         self.set_rule(victory, HasFromList(*(f.name for f in self.pool_figures if f.kind == "skylander"), count=need))
+
+    def _create_shop_locations(self, hub: Region) -> None:
+        """The hats Auric and Hatterson sell, each a check of its own."""
+        by_name = {c.name: c for c in STORY}
+        for shop, hats in SHOP_HATS.items():
+            c = by_name.get(shop)
+            if c is None:  # on the Dread-Yacht, first walked freely after Chapter 2
+                region, rule = hub, self._story_progress(2)
+            else:
+                region = self.multiworld.get_region(c.name, self.player)
+                # Junkyard Isles teaches the shop on its main path; where Auric stands in the others isn't
+                # mapped yet, so they need what the chapter's unmapped pickups do.
+                rule = None if c.number == 2 else self.full_clear_rule(c)
+            for hat, _ in hats:
+                self._add(region, shop_hat_location(shop, hat), rule)
 
     def _story_progress(self, chapter_number: int) -> Rule:
         return CanReachLocation(f"{STORY[chapter_number - 1].name}: Complete", parent_region_name=STORY[chapter_number - 1].name)
@@ -376,6 +393,7 @@ class SkylandersGiantsWorld(World):
                          if "Wow Pow" in upgrade_slots(figures)]
         optional = [g for g in gems if g not in required] + treasures
         optional += [hat_item(c.name, k) for c in self.chapters for k in range(1, c.hats + 1)]
+        optional += SHOP_HAT_ITEMS
         optional += [n for c in self.chapters for n in collectible_items(c) if not n.startswith("Soul Gem (")]
 
         unfilled = self.multiworld.get_unfilled_locations(self.player)
@@ -392,6 +410,10 @@ class SkylandersGiantsWorld(World):
             # Drop from the end: collectibles first, then hats, then treasures and Soul Gems.
             optional = optional[:room]
         pool = required + optional
+        # The game's hat ids whose item didn't fit: Hat Cap lets those be worn once found or bought.
+        names = {hat_id: hat_item(c, k) for c, ids in HAT_IDS.items() for k, hat_id in enumerate(ids, 1)}
+        names |= {figure_id - 1: hat for hats in SHOP_HATS.values() for hat, figure_id in hats}
+        self.hats_without_item = sorted(hat_id for hat_id, hat in names.items() if hat not in pool)
         pool += [self.get_filler_item_name() for _ in range(open_slots - len(pool))]
         self.multiworld.itempool += [self.create_item(name) for name in pool]
 
@@ -419,6 +441,8 @@ class SkylandersGiantsWorld(World):
         return {
             "world_version": WORLD_VERSION,
             "starting_figures": [f.name for f in self.starting_figures],
+            "shop_hats": 1,  # 0.0.15: hats bought are checks and items of their own; older seeds have none
+            "hats_without_item": self.hats_without_item,
             "chapter_unlocks": 1,  # always on since 0.0.12 (progressive), kept for older clients
             # Paint-only variants are no items: the game counts each as its base figure.
             "paint_only_base": PAINT_ONLY_BASE,

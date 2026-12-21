@@ -16,6 +16,8 @@ figures are items, and unlocking the base unlocks its variants.
 
 With Hat Cap, Skylanders can only wear hats you've received: a Skylander that joins wearing one you
 haven't received has it taken off. The figure itself keeps its hat, which shows again once received.
+That goes for the hats the shops sell as well: buying one is its check, wearing it needs its item.
+A seed with more items than checks leaves some hats out; those can be worn once found or bought.
 
 ## What is the goal?
 
@@ -25,7 +27,9 @@ number of Legendary Treasures.
 ## Which locations are checks?
 
 Always: finishing each chapter, Soul Gems, Legendary Treasures, story scrolls, Winged Sapphires,
-Luck-O-Tron wheels and all 41 hats (three in Chapter 1, two in every other chapter). As options:
+Luck-O-Tron wheels, all 41 hats found in hat boxes (three in Chapter 1, two in every other chapter) and
+the 44 hats sold in shops (Hatterson's and Auric's on the Dread-Yacht, Auric's in Chapters 2-16). The two
+kinds are separate: buying a hat never sends a hat box's check. As options:
 treasure chests and the game's 45 achievements (the ones that take skill, luck or a long grind only
 ever hold filler).
 
@@ -41,7 +45,7 @@ XP Boosts. Treasure chests are only locations.
 Picking up a collectible sends its check and nothing else: the game's collection, its hat menu and the
 accolades that count collectibles fill in only from items received. Received gold and XP are added to
 your next pickup or award, and Boosts raise all gold and XP by 1% each. A received hat shows in the hat
-menu once its hat box was opened in your save (that is how the game names its hats). The other
+menu, found, bought or not; a shop keeps selling a hat until you buy it there. The other
 collectibles don't show in the game yet; Legendary Treasures count toward the Legendary Treasures goal.
 
 ## How does logic work?
@@ -50,5 +54,6 @@ Elemental zones need a Skylander of that element, Feats of Strength need a Giant
 Giants, Junkyard Isles and Rumbletown (and for Cutthroat Carnival's Legendary Treasure and Luck-O-Tron
 Wheel) each pickup needs only the gate it lies behind, as the community wiki places it. Every other
 pickup still conservatively needs all of its chapter's elemental zones and a Giant, until its area is
-mapped. Your two starting Skylanders are random and need not match Chapter 1's gates. Kaos needs the number of Skylanders set in Skylanders Needed for
+mapped; so do the hats Auric sells there, except in Junkyard Isles. The Dread-Yacht's shops need
+Chapter 2 finished. Your two starting Skylanders are random and need not match Chapter 1's gates. Kaos needs the number of Skylanders set in Skylanders Needed for
 Kaos (logic only).

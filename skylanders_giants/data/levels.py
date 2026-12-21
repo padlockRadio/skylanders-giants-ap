@@ -134,7 +134,8 @@ PICKUP_NEEDS: dict[str, dict[str, tuple[tuple[str, ...], ...]]] = {
 # Each chapter's hats, by name and the hat's id on a figure (the hat table of the community's
 # Skylander figure format, NefariousTechSupport/Runes Docs/SkylanderFormat.md "Hat value"). The
 # names are from the community wiki's chapter pages (the hats found in the level, not the ones sold
-# in the store); Bringing Order to Chaos isn't there yet. The game's own "hat id" is the figure's id
+# in the store: SHOP_HATS); Bringing Order to Chaos' from its level scene's own hat boxes
+# (HatBox_Pickup_Rasta, HatBox_Pickup_Scrum). The game's own "hat id" is the figure's id
 # minus 1 (as the Runes table notes for Giants' files): play tests 2026-12-17 read 83, 65 and 54 in
 # Time of the Giants, its Flower Fairy Hat (84), Turban (66) and Paper Fast Food Hat (55).
 HATS: dict[str, tuple[tuple[str, int], ...]] = {
@@ -153,6 +154,7 @@ HATS: dict[str, tuple[tuple[str, int], ...]] = {
     "The Oracle": (("Umbrella Hat", 81), ("Bowling Pin Hat", 48)),
     "The Autogyro Adventure": (("Future Hat", 74), ("Bottle Cap Hat", 68)),
     "Lost City of Arkus": (("Funnel Hat", 85), ("Atom Hat", 88)),
+    "Bringing Order to Chaos!": (("Rasta Hat", 90), ("Scrumshanks Hat", 86)),
     "Empire of Ice": (("Santa Hat", 35), ("Cossack Hat", 42)),
     "Pirate Seas": (("Pirate Hat", 6), ("Pirate Doo Rag", 41)),
     "Darklight Crypt": (("Chef Hat", 21), ("Pumpkin Hat", 40)),
@@ -160,3 +162,32 @@ HATS: dict[str, tuple[tuple[str, int], ...]] = {
 }
 # The game's hat ids, per chapter in HATS order.
 HAT_IDS: dict[str, tuple[int, ...]] = {c: tuple(fig - 1 for _, fig in hats) for c, hats in HATS.items()}
+
+# The hats sold in the shops, by where they are sold: never in a level's hat box, so checks and items of
+# their own (0.0.15). Read from the disc's level scenes (2026-12-21): each shop's script fills its set
+# ("Things to Buy", "Hattersons_Store") with HatName objects. Together with the adventure packs' hats they
+# are exactly the hats the disc has a store item for (rom/misc/StoreItem_Hat_<hat id>.bld). Names and ids
+# as HATS. Auric also sells the Napoleon Hat in Lost City of Arkus; it counts where it is sold first.
+# On the Dread-Yacht both shops have all of their hats from the first visit on.
+HUB_AURIC, HATTERSON = "Dread-Yacht: Auric's Shop", "Dread-Yacht: Hatterson's Shop"
+SHOP_HATS: dict[str, tuple[tuple[str, int], ...]] = {
+    "Junkyard Isles": (("Cowboy Hat", 22), ("Plunger Head", 32), ("Kufi Hat", 91)),
+    "Rumbletown": (("Elf Hat", 72), ("Fancy Hat", 10), ("Birthday Hat", 16)),
+    "Cutthroat Carnival": (("Viking Helmet", 12), ("Fez", 27)),
+    "Glacier Gully": (("Propeller Cap", 7), ("Top Hat", 11)),
+    "Secret Vault of Secrets": (("Spy Gear", 3), ("Tropical Turban", 20)),
+    "Wilikin Village": (("Rocker Hair", 23), ("Eye Hat", 26)),
+    "Troll Home Security": (("Moose Hat", 31), ("Trojan Helmet", 37)),
+    "Kaos' Castle": (("Dancer Hat", 64), ("Napoleon Hat", 2)),
+    "Aerial Attack!": (("General's Hat", 5), ("Spiked Hat", 13)),
+    "Drill-X's Big Rig": (("Combat Hat", 1), ("Beret", 15)),
+    "Molekin Mountain": (("Dangling Carrot Hat", 93), ("Rocket Hat", 34)),
+    "The Oracle": (("Crown of Light", 28), ("Tiki Hat", 36)),
+    "The Autogyro Adventure": (("Anvil Hat", 14),),
+    "Lost City of Arkus": (("Wabbit Ears", 19),),
+    "Bringing Order to Chaos!": (("Caesar Hat", 83), ("Unicorn Hat", 38), ("Wizard Hat", 39)),
+    HUB_AURIC: (("Bowler Hat", 18), ("Balloon Hat", 44), ("Happy Birthday!", 45)),
+    HATTERSON: (("Straw Hat", 9), ("Pan Hat", 33), ("Flower Hat", 43), ("Jester Hat", 29), ("Coonskin Cap", 8),
+                ("Miner Hat", 4), ("Bone Head", 17), ("Vintage Baseball Cap", 46), ("Lil' Devil", 25),
+                ("Showtime Hat", 82)),
+}

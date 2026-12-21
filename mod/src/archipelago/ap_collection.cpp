@@ -107,8 +107,28 @@ thread_local bool g_hat_id_known = false;
 // and "store item def" (bought), a hat box from its own hat.
 thread_local bool g_hat_id_shop = false;
 
-// The hat shop keeps one of each hat it sold here, under this level's name in pickups.txt, so it is
-// known in every level; the location is kNoLocation when the chapter had no hat check left to send.
+// The shops' hats and the levels' are different hats: one sold is never in a level's box (kHatIds: a hat
+// with a location is sold, that location its check). So the id alone tells which one a pickup is.
+const HatId* ShopHat(int32_t id) {
+  for (const HatId& h : kHatIds) {
+    if (h.id == id && *h.location) return &h;
+  }
+  return nullptr;
+}
+
+// Seeds from APWorld 0.0.15 on have a check and an item for each shop hat; in an older one a hat bought
+// is no check, and simply the player's.
+bool ShopHatsInSeed() { return SlotData("shop_hats") == "1"; }
+
+// Whether this seed had no room for the hat's item (slot_data's hat ids, "8;21"): with nothing to wait
+// for, such a hat is the player's once found or bought.
+bool HatWithoutItem(int32_t id) {
+  const std::string ids = ';' + SlotData("hats_without_item") + ';';
+  return ids.find(';' + std::to_string(id) + ';') != std::string::npos;
+}
+
+// The shops keep one of each hat they sold here, under this level's name in pickups.txt, so it is
+// known in every level; the location is kNoLocation in a seed without shop hats.
 constexpr std::string_view kShopLevel = "Hat shop";
 constexpr std::string_view kNoLocation = "(no check)";
 
@@ -131,22 +151,25 @@ struct Pending {
 };
 thread_local Pending g_pending;
 
-// Whether a hat with this id was bought or found in a box in this slot.
-bool HatFound(int32_t id) { return !PickupLocationsOf(id).empty(); }
+// Whether the hat with this id was bought in this slot.
+bool HatBought(int32_t id) {
+  if (!PickupLocationsOf(id).empty()) return true;
+  const HatId* hat = ShopHat(id);
+  return hat && ShopHatsInSeed() && IsChecked(hat->location);
+}
 
-void BoughtHat(const std::string& level) {
-  if (g_hat_id_known && HatFound(g_hat_id)) return;  // sold once: its check went out then
-  const Chapter* c = ChapterOfLevel(level);
-  std::string location;
-  if (c) location = NextOf(c->name, "Hat", 8);
-  if (location.empty()) location = kNoLocation;
-  if (g_hat_id_known) RememberPickup(kShopLevel, g_hat_id, location);
+// A hat bought sends its own check, never one of the chapter's "Hat" checks: those are its hat boxes'.
+void BoughtHat(int32_t id) {
+  const HatId* hat = ShopHat(id);
+  const bool check = hat && ShopHatsInSeed();
+  if (check && !IsChecked(hat->location)) Check(hat->location);
+  RememberPickup(kShopLevel, id, check ? std::string_view(hat->location) : kNoLocation);
 }
 
 void PickedUp(Kind kind) {
   const std::string level = CurrentLevel();
-  if (kind == kHat && g_hat_id_shop) {
-    BoughtHat(level);
+  if (kind == kHat && (g_hat_id_shop || (g_hat_id_known && ShopHat(g_hat_id)))) {
+    if (g_hat_id_known) BoughtHat(g_hat_id);
     return;
   }
   // Their own pop-up would name the game's reward, which isn't given (play test 2026-12-21: "You found
@@ -161,7 +184,7 @@ void PickedUp(Kind kind) {
       // The same box opened again (a replay) sends nothing: its check went out the first time.
       if (g_hat_id_known && !PickupLocation(level, g_hat_id).empty()) return;
       const std::string location = NextOf(chapter, "Hat", 8);
-      if (!location.empty() && g_hat_id_known) RememberPickup(level, g_hat_id, location);
+      if (g_hat_id_known) RememberPickup(level, g_hat_id, location.empty() ? kNoLocation : std::string_view(location));
       return;
     }
     case kStoryScroll: Check(chapter + ": Story Scroll"); return;
@@ -317,18 +340,27 @@ std::string HatItemOf(const std::string& location) {
   return "Hat (" + location.substr(0, at) + " #" + location.substr(at + 6) + ")";
 }
 
-// Whether the hat with this id has arrived: the hat item of a box with this id (kHatIds, from the
-// level data; or a box opened in this slot, RememberPickup). The id is the same in every level, so
+// Whether the hat with this id has arrived: its own item (kHatIds, from the level data; or the item of
+// a box opened in this slot, RememberPickup, for seeds that named it otherwise). A shop hat never goes by
+// a level's: before 0.0.15 buying one could be remembered as a level's hat check. The id is the same in every level, so
 // the hat menu on the Dread-Yacht asks the same question as the level's own box. Before 0.0.12 it
 // was looked up in the current level only, so a hat received was never told to the hub's hat menu.
 bool HatIdReceived(int32_t id, std::string* location = nullptr) {
   if (id < 0) return false;
+  const HatId* shop = ShopHat(id);
+  if ((shop && !ShopHatsInSeed()) || HatWithoutItem(id)) {  // no item to wait for: found or bought is received
+    if (shop ? HatBought(id) : !PickupLocationsOf(id).empty()) {
+      if (location) *location = "hat " + std::to_string(id);
+      return true;
+    }
+  }
   for (const HatId& h : kHatIds) {
     if (h.id == id && *h.item && HasItem(h.item)) {
       if (location) *location = h.item;
       return true;
     }
   }
+  if (shop) return false;
   for (const std::string& found : PickupLocationsOf(id)) {
     if (HasItem(HatItemOf(found))) {
       if (location) *location = found;
@@ -340,10 +372,10 @@ bool HatIdReceived(int32_t id, std::string* location = nullptr) {
 
 bool HatReceived(std::string& location) {
   if (!g_hat_id_known) return false;
-  if (HatIdReceived(g_hat_id, &location)) return true;
-  // The shop's own question: a hat bought (or found in its box) is gone from the shelf, as in the
-  // game without the mod. Anywhere else such a hat stays uncollected until its item arrives.
-  if (!g_hat_id_shop || !HatFound(g_hat_id)) return false;
+  // The shop's own question, for its shelf: a hat bought is gone from it. One received but not bought
+  // stays on sale, since buying it is still a check. Anywhere else a hat is collected once it arrived.
+  if (!g_hat_id_shop) return HatIdReceived(g_hat_id, &location);
+  if (!HatBought(g_hat_id)) return false;
   location = "hat " + std::to_string(g_hat_id);
   return true;
 }

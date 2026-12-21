@@ -98,8 +98,8 @@ class TeamSize(Range):
 
 
 class HatCap(DefaultOnToggle):
-    """Skylanders can only wear hats you've received. A Skylander that joins wearing a hat you haven't
-    received has it taken off. Not yet confirmed in play."""
+    """Skylanders can only wear hats you've received, found in levels or sold in shops alike. A Skylander
+    that joins wearing a hat you haven't received has it taken off. Not yet confirmed in play."""
     display_name = "Hat Cap"
 
 

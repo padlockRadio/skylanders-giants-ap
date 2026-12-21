@@ -2,6 +2,7 @@
 tight pools, and the item and location ids the game side relies on."""
 import json
 import unittest
+from unittest.mock import patch
 from importlib import resources
 from typing import Any, ClassVar
 
@@ -209,9 +210,8 @@ class TestTightPool(unittest.TestCase):
                         self.assertFalse(location.item.advancement or location.item.useful, location.name)
 
     def test_too_many_required_items(self) -> None:
-        # The treasure goal's 16 required treasures too: since 0.0.9's 12 more hat locations, the pool
-        # without them fits.
-        with self.assertRaises(OptionError):
+        # Since 0.0.15's 44 shop hat locations no options ask for too much, so the test does.
+        with patch("worlds.skylanders_giants.LEVEL_CAP_ITEMS", 500), self.assertRaises(OptionError):
             setup_multiworld([SkylandersGiantsWorld], gen_steps, 1,
                              {"figure_pool": "all_compatible", "variants": True, "level_cap": True,
                               "goal": "legendary_treasures"})

@@ -20,7 +20,7 @@ def main():
     pkg.__path__ = [str(core / "worlds")]
     sys.modules["worlds"] = pkg
     from worlds.skylanders_giants import items, locations  # noqa: E402
-    from worlds.skylanders_giants.data.levels import HAT_IDS, STORY, PACKS  # noqa: E402
+    from worlds.skylanders_giants.data.levels import HAT_IDS, SHOP_HATS, STORY, PACKS  # noqa: E402
     from worlds.skylanders_giants.data.achievements import ACHIEVEMENTS  # noqa: E402
     import json
     version = json.loads((Path(locations.__file__).parent / "archipelago.json").read_text())["world_version"]
@@ -62,11 +62,14 @@ def main():
         item = items.PAINT_ONLY_BASE.get(f.name, f.name)
         lines.append(f"    {{{f.toy}, 0x{f.variant:04X}, {'true' if f.base else 'false'}, {cstr(item)}, "
                      f"{cstr(f.character if f.kind == 'skylander' and f.character else '')}}},")
-    lines += ["};", "", "struct HatId {", "  int32_t id;  // the game's \"hat id\"", "  const char* item;", "};", "",
-              "// Each hat item's hat id (levels.py HAT_IDS); the first entry is a placeholder.",
-              "inline constexpr HatId kHatIds[] = {", "    {0, \"\"},"]
+    lines += ["};", "", "struct HatId {", "  int32_t id;  // the game's \"hat id\"", "  const char* item;",
+              "  const char* location;  // a shop's hat: the check for buying it; a level's: \"\"", "};", "",
+              "// Each hat item's hat id (levels.py HAT_IDS and SHOP_HATS).",
+              "inline constexpr HatId kHatIds[] = {"]
     for chapter, ids in HAT_IDS.items():
-        lines += [f"    {{{hat_id}, {cstr(items.hat_item(chapter, k))}}}," for k, hat_id in enumerate(ids, 1)]
+        lines += [f"    {{{hat_id}, {cstr(items.hat_item(chapter, k))}, \"\"}}," for k, hat_id in enumerate(ids, 1)]
+    for shop, hats in SHOP_HATS.items():
+        lines += [f"    {{{fig - 1}, {cstr(hat)}, {cstr(locations.shop_hat_location(shop, hat))}}}," for hat, fig in hats]
     lines += ["};", "", "}  // namespace giantsrecomp::ap", ""]
     out.write_text("\n".join(lines), encoding="utf-8")
     print(out, len(locations.LOCATION_NAME_TO_ID), "locations", len(items.ITEM_NAME_TO_ID), "items")

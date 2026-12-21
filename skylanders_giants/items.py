@@ -4,7 +4,7 @@ from importlib import resources
 
 from BaseClasses import Item, ItemClassification
 
-from .data.levels import HATS, PACKS, STORY, late_hats
+from .data.levels import HATS, PACKS, SHOP_HATS, STORY, late_hats
 
 GAME = "Skylanders Giants"
 BASE_ID = 2_208_000_000
@@ -117,6 +117,9 @@ def hat_item(chapter_name: str, k: int) -> str:
     return hats[k - 1][0] if k <= len(hats) else f"Hat ({chapter_name} #{k})"
 
 
+SHOP_HAT_ITEMS = tuple(name for hats in SHOP_HATS.values() for name, _ in hats)
+
+
 def story_scroll_item(chapter_name: str) -> str:
     return f"Story Scroll ({chapter_name})"
 
@@ -161,11 +164,12 @@ def _all_item_names() -> list[str]:
     names += [n for c in STORY + PACKS for n in collectible_items(c)]  # 0.0.12
     names += [PROGRESSIVE_CHAPTER]  # 0.0.12
     names += [wow_pow_item(ch) for ch in CHARACTERS if any(f.series2 for f in FIGURES if f.character == ch)]  # 0.0.13
+    names += SHOP_HAT_ITEMS  # 0.0.15
     return names
 
 
 ITEM_NAME_TO_ID = {name: BASE_ID + i for i, name in enumerate(_all_item_names())}
-HAT_ITEMS = frozenset(hat_item(c.name, k) for c in STORY + PACKS for k in range(1, c.hats + 1))
+HAT_ITEMS = frozenset(hat_item(c.name, k) for c in STORY + PACKS for k in range(1, c.hats + 1)) | frozenset(SHOP_HAT_ITEMS)
 
 ITEM_GROUPS = {
     "Skylanders": {f.name for f in FIGURES if f.kind == "skylander"},
