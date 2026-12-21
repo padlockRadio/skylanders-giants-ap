@@ -46,7 +46,6 @@
 #include "archipelago/guest_read.h"
 
 #include "archipelago/ap_bridge.h"
-#include "archipelago/ap_collection.h"
 #include "archipelago/ap_deathlink.h"
 #include "archipelago/ap_gold.h"
 #include "archipelago/ap_state.h"
@@ -60,7 +59,7 @@ constexpr int kSoulGemTier = 8, kWowPowTier = 9;
 
 // The shop's variables. A flag's tier (1-9) is kept above the kind.
 enum Var : uint8_t {
-  kVarUnknown = 0, kVarOther, kVarUseCost, kVarReturnCost, kVarPurchased, kVarOwned, kVarRow, kVarMoney, kVarBaseHat
+  kVarUnknown = 0, kVarOther, kVarUseCost, kVarReturnCost, kVarPurchased, kVarOwned, kVarRow, kVarMoney
 };
 
 // The shop row whose variables this script thread stores now ("upgrade i"; 9 the Soul Gem upgrade).
@@ -76,7 +75,6 @@ uint16_t VarOfName(std::string_view text) {
   if (text == "purchased") return kVarPurchased;
   if (text == "upgrade i") return kVarRow;
   if (text == "money value") return kVarMoney;
-  if (text == "base hat index") return kVarBaseHat;
   std::string lower(text);
   for (char& c : lower) c = char(std::tolower(static_cast<unsigned char>(c)));
   if (lower == "wow pow purchased") return kVarOwned | (kWowPowTier << 8);
@@ -203,21 +201,6 @@ void UpgradeValueStored(uint8_t* base, uint32_t cell, uint32_t type, uint32_t ta
     NoteMoney(money);  // the live gold counter's search (ap_gold.h)
     return;
   }
-  if ((var & 0xFF) == kVarBaseHat) {
-    // Hat Cap (play test 2026-12-18: hats stayed on when a Skylander joined, and "Yes, wear it" put
-    // on a hat not received). The hat a Skylander joins with is read into "base hat index" (the
-    // game's hat id, -1 none: Stealth Elf -1 then 3 when put on), and so is a hat put on; a hat not
-    // received becomes none.
-    if (!is_int) return;
-    const int32_t hat = int32_t(raw);
-    if (HatWearable(hat)) return;
-    StoreBE<uint32_t>(base + cell, uint32_t(-1));
-    static std::mutex hat_mutex;
-    static std::set<int32_t> told_hats;
-    std::lock_guard lock(hat_mutex);
-    if (told_hats.insert(hat).second) REXLOG_INFO("Archipelago: hat {} taken off (Hat Cap: not received)", hat);
-    return;
-  }
   if (!UpgradesanityOn()) return;
   switch (var & 0xFF) {
     case kVarRow:
@@ -281,7 +264,17 @@ void UpgradeValueStored(uint8_t* base, uint32_t cell, uint32_t type, uint32_t ta
       // Upgrade Cap: an upgrade the figure owns works only once its tier arrived. The characters'
       // own scripts read the same flags through "Minion - Get Upgrade Details" (109_Djini and
       // 009_Eruptor level.bld, 2026-12-18), so a 0 here turns the upgrade off in play too.
-      if (!UpgradeCapOn() || owner.empty() || TierOpen(owner, tier)) return;
+      // One chain for everyone counts the same whoever owns the upgrade, so a figure not read yet
+      // is held to it too.
+      if (!UpgradeCapOn() || (owner.empty() && (PerCharacter() || tier > 7))) return;
+      if (TierOpen(owner, tier)) {
+        static std::mutex on_mutex;
+        static std::set<std::string> on;
+        const std::string what = owner + ": " + SlotName(tier);
+        std::lock_guard lock(on_mutex);
+        if (on.insert(what).second) REXLOG_INFO("Archipelago: \"{}\" owned and on (Upgrade Cap: received)", what);
+        return;
+      }
       StoreBE<uint32_t>(base + cell, 0u);
       static std::mutex capped_mutex;
       static std::set<std::string> capped;

@@ -10,6 +10,10 @@ namespace giantsrecomp::ap {
 // `param`. Cheap for every other parameter.
 void CollectionParameterValue(uint8_t* base, uint32_t param, uint32_t value);
 
+// From the parameter hook (level_finish_hook.cpp, sub_821C8930), before `param` is bound: whether the
+// scripts are about to read a figure's hat (Hat Cap).
+void CollectionParameterBound(uint8_t* base, uint32_t param);
+
 // From the set-value hook (health_hook.cpp): `target` the variable about to be set. A chest's
 // script uses no collection macro; its "Treasure Sequence State" is first set when it opens.
 void CollectionAssignment(uint8_t* base, uint32_t target);

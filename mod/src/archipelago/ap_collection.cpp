@@ -21,6 +21,7 @@
 #include <string>
 #include <string_view>
 #include <unordered_set>
+#include <utility>
 
 #include "host.h"
 #include "host.h"
@@ -40,7 +41,7 @@ namespace giantsrecomp::ap {
 namespace {
 
 enum Kind : uint8_t {
-  kUnknown = 0, kNone, kHat, kStoryScroll, kWingedSapphire, kLegendaryTreasure, kLuckOTron, kSoulGem, kHatWorn
+  kUnknown = 0, kNone, kHat, kStoryScroll, kWingedSapphire, kLegendaryTreasure, kLuckOTron, kSoulGem
 };
 
 bool GuestHeap(uint32_t a) { return a >= 0x40000000u && a <= 0xBFFFFF00u; }
@@ -52,8 +53,6 @@ std::string_view NameAt(const uint8_t* base, uint32_t name) {
 }
 
 Kind KindOfMacro(std::string_view name) {
-  // Hat Cap (0.0.12): the hat a Skylander wears when it joins, from its figure ("input hat index").
-  if (name == "Minion - Hat - Equip Minion Hat In Startup" || name == "Game - Equip Minion Hat") return kHatWorn;
   constexpr std::string_view kPrefix = "Save - Collection Get/Set - ";
   if (name.substr(0, kPrefix.size()) != kPrefix) return kNone;
   const std::string_view kind = name.substr(kPrefix.size());
@@ -70,7 +69,7 @@ Kind KindOfMacro(std::string_view name) {
 
 // SkipMacro: a hat's or Soul Gem's save, armed by its "collected" 1, for the next 50 ms of this thread.
 thread_local std::chrono::steady_clock::time_point g_hold_save_until{};
-enum Skip : uint8_t { kSkipUnknown = 0, kSkipNever, kSkipSave, kSkipAlways };
+enum Skip : uint8_t { kSkipUnknown = 0, kSkipNever, kSkipSave, kSkipAlways, kSkipHatReport, kSkipCharmReport };
 std::array<std::atomic<uint64_t>, 4096> g_skip_keys{};
 std::array<std::atomic<uint8_t>, 4096> g_skip_kind{};
 
@@ -104,6 +103,24 @@ std::string NextOf(const std::string& chapter, const char* label, int most) {
 // order), from the value store hook; this script thread's.
 thread_local int32_t g_hat_id = 0;
 thread_local bool g_hat_id_known = false;
+// Whether that id is the hat shop's: its scripts bind "hat id" from "item def" (is this one owned?)
+// and "store item def" (bought), a hat box from its own hat.
+thread_local bool g_hat_id_shop = false;
+
+// The hat shop keeps one of each hat it sold here, under this level's name in pickups.txt, so it is
+// known in every level; the location is kNoLocation when the chapter had no hat check left to send.
+constexpr std::string_view kShopLevel = "Hat shop";
+constexpr std::string_view kNoLocation = "(no check)";
+
+// The pop-ups left out after a pickup: a Winged Sapphire's or Luck-O-Tron wheel's (they share the
+// Legendary Treasure's macro, which stays), and the hat box's "Equip hat immediately?".
+using Clock = std::chrono::steady_clock;
+constexpr auto kReportWait = std::chrono::seconds(15);
+thread_local Clock::time_point g_skip_charm_until{}, g_skip_equip_until{};
+
+// Hat Cap: "Save - Get/Set Minion Save Val" is reading (or writing) the figure's hat, pp_Hat.
+thread_local bool g_hat_value = false;
+thread_local bool g_binding_value = false;  // the next store is the binding of its "val", not the answer
 
 // A parameter of a collection macro being bound on this thread, for the value store hook
 // (CollectionValueStored), which sees its evaluated value right after.
@@ -114,13 +131,35 @@ struct Pending {
 };
 thread_local Pending g_pending;
 
+// Whether a hat with this id was bought or found in a box in this slot.
+bool HatFound(int32_t id) { return !PickupLocationsOf(id).empty(); }
+
+void BoughtHat(const std::string& level) {
+  if (g_hat_id_known && HatFound(g_hat_id)) return;  // sold once: its check went out then
+  const Chapter* c = ChapterOfLevel(level);
+  std::string location;
+  if (c) location = NextOf(c->name, "Hat", 8);
+  if (location.empty()) location = kNoLocation;
+  if (g_hat_id_known) RememberPickup(kShopLevel, g_hat_id, location);
+}
+
 void PickedUp(Kind kind) {
   const std::string level = CurrentLevel();
+  if (kind == kHat && g_hat_id_shop) {
+    BoughtHat(level);
+    return;
+  }
+  // Their own pop-up would name the game's reward, which isn't given (play test 2026-12-21: "You found
+  // a Charm" over the check's banner).
+  g_skip_charm_until = {};
+  if (kind == kWingedSapphire || kind == kLuckOTron) g_skip_charm_until = Clock::now() + kReportWait;
   const Chapter* c = ChapterOfLevel(level);
   if (!c) return;  // the hub or a challenge: no location of this kind there
   const std::string chapter = c->name;
   switch (kind) {
     case kHat: {
+      // The same box opened again (a replay) sends nothing: its check went out the first time.
+      if (g_hat_id_known && !PickupLocation(level, g_hat_id).empty()) return;
       const std::string location = NextOf(chapter, "Hat", 8);
       if (!location.empty() && g_hat_id_known) RememberPickup(level, g_hat_id, location);
       return;
@@ -156,6 +195,43 @@ ChestVar ChestVarOf(const uint8_t* base, uint32_t target) {
   return kind;
 }
 
+constexpr std::string_view kSaveValMacro = "Save - Get/Set Minion Save Val";
+
+bool TextIs(const uint8_t* base, uint32_t name, std::string_view text) { return NameAt(base, name) == text; }
+
+// The name of a parameter's value when it is a variable: the first item of its stack.
+std::string_view FirstItemName(const uint8_t* base, uint32_t stack, uint32_t name_at) {
+  if (!GuestHeap(stack) || !LoadBE<uint32_t>(base + stack + 8)) return {};
+  const uint32_t items = LoadBE<uint32_t>(base + stack + 0x14);
+  if (!GuestHeap(items)) return {};
+  const uint32_t item = LoadBE<uint32_t>(base + items);
+  return GuestHeap(item) ? NameAt(base, LoadBE<uint32_t>(base + item + name_at)) : std::string_view{};
+}
+
+// The stores of two variables, by name: "val", what a figure's saved value was read into, and "Show
+// Player Stage", a hat box's step after its pop-up.
+enum StoredVar : uint8_t { kStoredOther = 1, kStoredVal, kStoredStage };
+std::array<std::atomic<uint64_t>, 4096> g_stored_keys{};
+std::array<std::atomic<uint8_t>, 4096> g_stored_kind{};
+
+StoredVar StoredVarOf(const uint8_t* base, uint32_t target) {
+  const uint32_t name = LoadBE<uint32_t>(base + target + 0x1C);
+  const uint64_t key = (uint64_t(target) << 32) | name;
+  const size_t slot = (target >> 2) % g_stored_keys.size();
+  if (g_stored_keys[slot].load(std::memory_order_relaxed) == key) {
+    return StoredVar(g_stored_kind[slot].load(std::memory_order_relaxed));
+  }
+  const std::string_view text = NameAt(base, name);
+  StoredVar kind = text == "Show Player Stage" ? kStoredStage : kStoredOther;
+  if (text == "val") {  // that macro's own parameter, not some other script's "val"
+    const uint32_t macro = LoadBE<uint32_t>(base + target + 0x38);
+    if (GuestHeap(macro) && TextIs(base, LoadBE<uint32_t>(base + macro + 8), kSaveValMacro)) kind = kStoredVal;
+  }
+  g_stored_kind[slot].store(kind, std::memory_order_relaxed);
+  g_stored_keys[slot].store(key, std::memory_order_relaxed);
+  return kind;
+}
+
 std::mutex g_chest_mutex;
 std::chrono::steady_clock::time_point g_last_spin{}, g_last_chest{};
 
@@ -181,28 +257,27 @@ void CollectionAssignment(uint8_t* base, uint32_t target) {
 
 void CollectionParameterValue(uint8_t* base, uint32_t param, uint32_t value) {
   g_pending = {};
+  g_binding_value = false;
   if (!Enabled() || !GuestHeap(param) || !GuestHeap(value)) return;
   static constexpr char kCollected[] = "collected";
   static constexpr char kHatId[] = "hat id";
-  static constexpr char kHatIndex[] = "input hat index";
+  static constexpr char kVal[] = "val";
   const uint32_t name = LoadBE<uint32_t>(base + param + 0x1C) & ~1u;
   if (!GuestHeap(name)) return;
   Role role = kNoRole;
   if (base[name] == 'c' && std::memcmp(base + name, kCollected, sizeof(kCollected)) == 0) role = kRoleCollected;
   if (base[name] == 'h' && std::memcmp(base + name, kHatId, sizeof(kHatId)) == 0) role = kRoleId;
-  if (base[name] == 'i' && std::memcmp(base + name, kHatIndex, sizeof(kHatIndex)) == 0) role = kRoleId;
+  if (g_hat_value && base[name] == 'v' && std::memcmp(base + name, kVal, sizeof(kVal)) == 0) g_binding_value = true;
   if (role == kNoRole) return;
   const uint32_t macro = LoadBE<uint32_t>(base + param + 0x38);
   if (!GuestHeap(macro)) return;
   const Kind kind = KindOfDefinition(base, macro);
   if (kind == kNone || kind == kUnknown) return;
   if (role == kRoleId) {
-    if (kind == kHatWorn) {
-      g_pending = {kind, role};  // its value, evaluated, comes to CollectionValueStored
-      return;
-    }
     if (kind != kHat) return;
     g_hat_id_known = false;
+    const std::string_view from = FirstItemName(base, LoadBE<uint32_t>(base + value + 8), 0x1C);
+    g_hat_id_shop = from == "item def" || from == "store item def";
     g_pending = {kind, role};
     return;
   }
@@ -217,6 +292,20 @@ void CollectionParameterValue(uint8_t* base, uint32_t param, uint32_t value) {
   // fills in only from the items received (CollectionValueStored), not from what was picked up.
   g_hold_save_until = std::chrono::steady_clock::now() + std::chrono::milliseconds(50);
   if (kind != kSoulGem) PickedUp(kind);
+  if (kind == kHat) g_hat_id_known = g_hat_id_shop = false;  // an id is one pickup's
+}
+
+void CollectionParameterBound(uint8_t* base, uint32_t param) {
+  if (!Enabled() || !GuestHeap(param)) return;
+  static constexpr char kInfo[] = "save param info";
+  const uint32_t name = LoadBE<uint32_t>(base + param + 0x1C) & ~1u;
+  if (!GuestHeap(name) || base[name] != 's' || std::memcmp(base + name, kInfo, sizeof(kInfo)) != 0) return;
+  // Of the macros with a "save param info" only this one reads the figure's values into "val". Which
+  // value: the parameter's reference stack (+0x30) names it, a ScriptStructure (its name at +8).
+  const uint32_t macro = LoadBE<uint32_t>(base + param + 0x38);
+  g_hat_value = GuestHeap(macro) &&
+                TextIs(base, LoadBE<uint32_t>(base + macro + 8), kSaveValMacro) &&
+                FirstItemName(base, LoadBE<uint32_t>(base + param + 0x30), 8) == "pp_Hat";
 }
 
 namespace {
@@ -233,9 +322,9 @@ std::string HatItemOf(const std::string& location) {
 // the hat menu on the Dread-Yacht asks the same question as the level's own box. Before 0.0.12 it
 // was looked up in the current level only, so a hat received was never told to the hub's hat menu.
 bool HatIdReceived(int32_t id, std::string* location = nullptr) {
-  if (id <= 0) return false;
+  if (id < 0) return false;
   for (const HatId& h : kHatIds) {
-    if (h.id == id && HasItem(h.item)) {
+    if (h.id == id && *h.item && HasItem(h.item)) {
       if (location) *location = h.item;
       return true;
     }
@@ -251,42 +340,62 @@ bool HatIdReceived(int32_t id, std::string* location = nullptr) {
 
 bool HatReceived(std::string& location) {
   if (!g_hat_id_known) return false;
-  return HatIdReceived(g_hat_id, &location);
+  if (HatIdReceived(g_hat_id, &location)) return true;
+  // The shop's own question: a hat bought (or found in its box) is gone from the shelf, as in the
+  // game without the mod. Anywhere else such a hat stays uncollected until its item arrives.
+  if (!g_hat_id_shop || !HatFound(g_hat_id)) return false;
+  location = "hat " + std::to_string(g_hat_id);
+  return true;
 }
 
-// Hat Cap: a Skylander joining with a hat that hasn't arrived joins without it.
+// Hat Cap: a Skylander wears only a hat that has arrived.
 bool HatCapOn() { return SlotData("hat_cap") != "0" && !SlotData("hat_cap").empty(); }
+
+// Hat Cap: the figure's hat (pp_Hat: the game's hat id + 1, 0 none) as "Save - Get/Set Minion Save
+// Val" answers it, to the join, to a hat put on, to the hat's bonus and to the menus. A hat that
+// hasn't arrived reads as none. Only the answer changes: the figure keeps its hat, and the macro's
+// set path never stores "val".
+void HatValueStored(uint8_t* base, uint32_t cell) {
+  g_hat_value = false;
+  const int32_t value = int32_t(LoadBE<uint32_t>(base + cell));
+  if (value <= 0 || HatWearable(value - 1)) return;
+  StoreBE<uint32_t>(base + cell, 0u);
+  static std::mutex told_mutex;
+  static std::unordered_set<int32_t> told;
+  std::lock_guard lock(told_mutex);
+  if (told.insert(value).second) REXLOG_INFO("Archipelago: hat {} taken off (Hat Cap: not received)", value - 1);
+}
 
 }  // namespace
 
 void CollectionValueStored(uint8_t* base, uint32_t cell, uint32_t type, uint32_t target, uint32_t target_type) {
+  const bool binding = std::exchange(g_binding_value, false);
+  const bool equip = g_skip_equip_until != Clock::time_point{};
+  if ((g_hat_value || equip) && !binding && GuestHeap(target) && type == LoadBE<uint32_t>(base + 0x826721D8u)) {
+    const StoredVar var = StoredVarOf(base, target);
+    if (var == kStoredVal && g_hat_value) {
+      HatValueStored(base, cell);
+      return;
+    }
+    if (var == kStoredStage && equip && LoadBE<uint32_t>(base + cell) == 1u) {
+      // A hat box after its pop-up: stage 1 asks "Equip hat immediately?" (an answer of yes put on the
+      // hat, play test 2026-12-21), stage 2 acts on the answer, none being no.
+      const bool now = Clock::now() <= g_skip_equip_until;
+      g_skip_equip_until = {};
+      if (!now) return;
+      StoreBE<uint32_t>(base + cell, 2u);
+      REXLOG_INFO("Archipelago: left out the hat box's \"Equip hat?\" (the hat is only a check)");
+      return;
+    }
+  }
   if (g_pending.role == kNoRole) return;  // every other store: one thread-local read
   const Pending pending = g_pending;
   g_pending = {};
   // A parameter's own value slot is its own type (sub_821C8930 passes it as both).
   const uint32_t int_type = LoadBE<uint32_t>(base + 0x826721D8u);
-  if (pending.kind == kHatWorn) {
-    // Hat Cap wasn't seen working in play (2026-12-18, no "taken off" line): say what the hook sees,
-    // once per value, so the next play test shows whether this is the hat being equipped.
-    static std::mutex seen_mutex;
-    static std::unordered_set<uint64_t> seen;
-    const uint32_t raw = LoadBE<uint32_t>(base + cell);
-    std::lock_guard lock(seen_mutex);
-    if (seen.insert(uint64_t(raw) << 1 | (type == int_type)).second) {
-      REXLOG_INFO("Archipelago: Hat Cap hook: hat index {} (int: {}, own slot: {})", int32_t(raw),
-                  type == int_type, target == target_type);
-    }
-  }
   if (target != target_type || !type) return;
   if (type != int_type) return;
   const int32_t value = int32_t(LoadBE<uint32_t>(base + cell));
-  if (pending.kind == kHatWorn) {
-    if (value > 0 && HatCapOn() && !HatIdReceived(value)) {
-      StoreBE<uint32_t>(base + cell, 0u);
-      REXLOG_INFO("Archipelago: hat {} taken off a joining Skylander (Hat Cap: not received)", value);
-    }
-    return;
-  }
   if (pending.role == kRoleId) {
     g_hat_id = value;
     g_hat_id_known = true;
@@ -304,7 +413,7 @@ void CollectionValueStored(uint8_t* base, uint32_t cell, uint32_t type, uint32_t
   if (pending.kind != kHat) return;
   std::string location;
   const bool received = HatReceived(location);
-  g_hat_id_known = false;  // an id answers one question: the next hat binds its own
+  g_hat_id_known = g_hat_id_shop = false;  // an id answers one question: the next hat binds its own
   if (!received) return;
   StoreBE<uint32_t>(base + cell, 1u);
   g_hold_save_until = std::chrono::steady_clock::now() + std::chrono::milliseconds(50);
@@ -312,7 +421,7 @@ void CollectionValueStored(uint8_t* base, uint32_t cell, uint32_t type, uint32_t
   static std::unordered_set<std::string> told;
   std::lock_guard lock(told_mutex);
   if (told.insert(location).second) {
-    REXLOG_INFO("Archipelago: \"{}\": its item arrived, so the game is told the hat is collected", location);
+    REXLOG_INFO("Archipelago: \"{}\": its item arrived or the shop sold it, so the game is told the hat is collected", location);
   }
 }
 
@@ -329,7 +438,8 @@ bool SkipMacro(uint8_t* base, uint32_t def) {
   } else {
     const std::string_view text = NameAt(base, name);
     skip = text == "Save - Collection Get/Set Internal"            ? kSkipSave
-           : text == "UI - Theatrical Report - Hat - Create"      ? kSkipAlways
+           : text == "UI - Theatrical Report - Hat - Create"      ? kSkipHatReport
+           : text == "UI - Theatrical Report - Charm - Create"    ? kSkipCharmReport
            : text == "UI - Theatrical Report - Soul Gem - Create" ? kSkipAlways
                                                                    : kSkipNever;
     g_skip_kind[slot].store(skip, std::memory_order_relaxed);
@@ -340,6 +450,12 @@ bool SkipMacro(uint8_t* base, uint32_t def) {
     // Only the save right after a hat's or Soul Gem's "collected" 1, on this script thread.
     if (std::chrono::steady_clock::now() > g_hold_save_until) return false;
     g_hold_save_until = {};
+  }
+  if (skip == kSkipHatReport) g_skip_equip_until = Clock::now() + kReportWait;
+  if (skip == kSkipCharmReport) {
+    const bool now = Clock::now() <= g_skip_charm_until;
+    g_skip_charm_until = {};
+    if (!now) return false;
   }
   REXLOG_INFO("Archipelago: left out \"{}\" (the multiworld gives this pickup)", NameAt(base, name));
   return true;

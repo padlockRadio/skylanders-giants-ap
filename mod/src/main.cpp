@@ -16,6 +16,7 @@
 #include "host.h"
 
 #include "archipelago/ap_bridge.h"
+#include "archipelago/ap_chapters.h"
 #include "archipelago/ap_collection.h"
 #include "archipelago/ap_deathlink.h"
 #include "archipelago/ap_gold.h"
@@ -132,6 +133,7 @@ void OnScriptValueStored(uint32_t cell, uint32_t type, uint32_t target, uint32_t
     TraceValueStored(base, cell, type, target);  // archipelago_script_trace only
     CollectionValueStored(base, cell, type, target, target_type);
     UpgradeValueStored(base, cell, type, target);
+    ChapterValueStored(base, cell, target);
   }
 }
 
@@ -144,7 +146,11 @@ int OnMacroUsed(uint32_t def) {
 }
 
 void OnParameterBound(uint32_t param) {
-  if (uint8_t* base = GuestBase()) TraceParameter(base, param);
+  uint8_t* base = GuestBase();
+  if (!base) return;
+  TraceParameter(base, param);  // archipelago_script_trace only
+  CollectionParameterBound(base, param);  // Hat Cap
+  ChapterParameterBound(base, param);
 }
 
 void OnParameterValue(uint32_t param, uint32_t value) {

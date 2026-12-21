@@ -158,6 +158,7 @@ class SkylandersGiantsContext(CommonContext):
                  logs: str | None = None, game: str | None = None) -> None:
         super().__init__(server_address, password)
         self.base = Path(folder) if folder else documents_folder().joinpath(*GAME_FOLDER)
+        self.last_heartbeat: dict[str, str] = {}  # game.txt as last read whole
         self.game_folder: Path | None = None
         self.mod_waiting = False  # the game held an older DLL: copy it once the game is closed
         if game:
@@ -410,12 +411,17 @@ class SkylandersGiantsContext(CommonContext):
             memory.process.close()
 
     def game_fields(self) -> dict[str, str]:
-        """game.txt, which the game writes once a second while it runs."""
+        """game.txt, which the game writes once a second while it runs. While the game is replacing it, it
+        can't be read (play test 2026-12-21: three "Game disconnected" of half a second each): what it
+        said last stands then, and its heartbeat still runs out if the game is really gone."""
         try:
-            return dict(line.split("\t", 1) for line in
-                        (self.base / "game.txt").read_text(encoding="utf-8").splitlines() if "\t" in line)
+            fields = dict(line.split("\t", 1) for line in
+                          (self.base / "game.txt").read_text(encoding="utf-8").splitlines() if "\t" in line)
         except (OSError, ValueError):
-            return {}
+            fields = {}
+        if "running" in fields and "heartbeat" in fields:
+            self.last_heartbeat = fields
+        return self.last_heartbeat
 
     def game_status(self) -> tuple[bool, str]:
         """Whether GiantsRecomp is running with Archipelago on (its game.txt heartbeat), and its slot folder."""
