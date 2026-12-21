@@ -2,6 +2,7 @@
 // and checks what the mod wrote (checks.txt), what it asked of the portal and the banners it showed.
 // Runs on any machine: `ctest --test-dir mod/build`.
 
+#include <cstddef>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -157,7 +158,16 @@ static void Banner(const GiantsModTextPart* parts, uint32_t count) {
   for (uint32_t i = 0; i < count; ++i) s += parts[i].text;
   g_banners.push_back(s);
 }
-static int Figure(int, uint8_t*) { return 0; }
+// Ninjini in slot 0 once asked for (toy 109, variant 0x1206), else an empty portal.
+static bool g_ninjini = false;
+static int Figure(int slot, uint8_t* data) {
+  if (!g_ninjini || slot != 0) return 0;
+  std::memset(data, 0, 1024);
+  data[0x10] = 109;
+  data[0x1C] = 0x06;
+  data[0x1D] = 0x12;
+  return 1;
+}
 static void LockChanged() {}
 static int FigureXp(int, uint32_t*, uint32_t*) { return 0; }
 
@@ -343,7 +353,41 @@ int main(int argc, char** argv) {
   EXPECT(Store(completed, 16) == 16);
   EXPECT(Answer("Flynn_YES/NO_string", 1) == 1);
 
+  // Upgrades Ninjini already owns: a check for each open tier only; the others once their item arrives.
+  g_ninjini = true;
+  std::this_thread::sleep_for(std::chrono::milliseconds(1100));  // the mod asks the portal once a second
+  EXPECT(Store(Variable("upgrade 1 purchased"), 1) == 1);
+  EXPECT(Store(Variable("upgrade 2 purchased"), 1) == 0);
+  EXPECT(Store(Variable("upgrade 7a purchased"), 1) == 0);
+  EXPECT(Store(Variable("upgrade 8 purchased"), 1) == 0);
+  EXPECT(Checks().find("Ninjini: Upgrade 1") != std::string::npos);
+  EXPECT(Checks().find("Ninjini: Upgrade 2") == std::string::npos);
+  EXPECT(Checks().find("Ninjini: Upgrade 7") == std::string::npos);
+  EXPECT(Checks().find("Ninjini: Soul Gem Upgrade") == std::string::npos);
+  { std::ofstream(capped / "items.txt", std::ios::app) << "4\t2\tProgressive Upgrade\tFriend\tSomewhere\t1\n"; }
+  for (int i = 0; i < 40 && Store(Variable("upgrade 2 purchased"), 1) != 1; ++i) {
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+  }
+  EXPECT(Checks().find("Ninjini: Upgrade 2") != std::string::npos);
+  EXPECT(Checks().find("Ninjini: Upgrade 3") == std::string::npos);
+
+  // The portal menu's padlocks: two Progressive Upgrades, the Turban, no Soul Gem and no level cap.
+  EXPECT(events.figure_stat_locked != nullptr);
+  const auto Locked = [&](int kind, int number) { return events.figure_stat_locked(109, 0x1602, kind, number) != 0; };
+  EXPECT(!Locked(GIANTS_MOD_STAT_UPGRADE, 2));
+  EXPECT(Locked(GIANTS_MOD_STAT_UPGRADE, 3));
+  EXPECT(Locked(GIANTS_MOD_STAT_UPGRADE, 8));
+  EXPECT(Locked(GIANTS_MOD_STAT_HAT, 84));
+  EXPECT(!Locked(GIANTS_MOD_STAT_HAT, 66));
+  EXPECT(!Locked(GIANTS_MOD_STAT_LEVEL, 0));
+
   events.shutdown();
+  // A game from before the padlocks: the mod loads and leaves the field it doesn't have alone.
+  GiantsModEvents older{};
+  older.size = offsetof(GiantsModEvents, figure_stat_locked);
+  EXPECT(init(&host, &older) == 1);
+  EXPECT(older.figure_locked && !older.figure_stat_locked);
+  older.shutdown();
   std::printf(g_failures ? "%d failures\n" : "all passed\n", g_failures);
   return g_failures ? 1 : 0;
 }

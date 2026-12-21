@@ -11,8 +11,9 @@
 //
 // So a tier whose Progressive Upgrade items haven't arrived (Upgrade 1-7: that many; Wow Pow: its Wow Pow item) has its price raised to 99999 when it is
 // stored, more than a Skylander can carry, and the game itself refuses to sell it. An upgrade is a
-// check once the Skylander owns it: its "purchased" flag reads 1 (an upgrade bought before the
-// multiworld counts too; it can't be bought twice).
+// check once the Skylander owns it and its tier is open: its "purchased" flag reads 1. An upgrade
+// bought before the multiworld can't be bought again, so it sends its check then too, but nothing
+// while its tier is closed (play test 2026-12-21: Ninjini, owning seven, sent all seven at once).
 //
 // The Soul Gem upgrade (play test 2026-12-18, Ninjini's shop): its row stores "upgrade i" 9, then asks
 // "Save - Collection Get/Set - Champion Token" (collected -1) whether the gem was collected and stores
@@ -127,6 +128,17 @@ bool UpgradesanityOn() { return SlotData("upgradesanity") == "1"; }
 bool UpgradeCapOn() { return SlotData("upgrade_cap") == "1"; }
 bool PerCharacter() { return SlotData("upgrade_progression") != "0"; }
 
+// A figure's character: this variant's, else its plain figure's; null when it has none.
+const char* CharacterOf(uint16_t toy, uint16_t variant) {
+  const Figure* plain = nullptr;
+  for (const Figure& f : kFigures) {
+    if (f.toy != toy || !*f.character) continue;
+    if (f.variant == variant) return f.character;
+    if (f.base) plain = &f;
+  }
+  return plain ? plain->character : nullptr;
+}
+
 // The character of the first Skylander on the emulated portal, or empty; asked again after 1 s.
 std::string Owner() {
   static std::mutex mutex;
@@ -144,16 +156,7 @@ std::string Owner() {
     if (!host->portal_figure(slot, data)) continue;
     const uint16_t toy = uint16_t(data[0x10] | data[0x11] << 8);
     const uint16_t variant = uint16_t(data[0x1C] | data[0x1D] << 8);
-    const Figure* plain = nullptr;
-    for (const Figure& f : kFigures) {
-      if (f.toy != toy || !*f.character) continue;
-      if (f.variant == variant) {
-        plain = &f;
-        break;
-      }
-      if (f.base) plain = &f;
-    }
-    if (plain) owner = plain->character;
+    if (const char* character = CharacterOf(toy, variant)) owner = character;
   }
   return owner;
 }
@@ -180,6 +183,12 @@ void Owned(const std::string& owner, int tier) {
 }
 
 }  // namespace
+
+bool UpgradeLocked(uint16_t toy, uint16_t variant, int tier) {
+  if (tier < 1 || tier > kWowPowTier || !Enabled() || !UpgradesanityOn() || !UpgradeCapOn()) return false;
+  const char* character = CharacterOf(toy, variant);
+  return character && !TierOpen(character, tier);
+}
 
 void UpgradeValueStored(uint8_t* base, uint32_t cell, uint32_t type, uint32_t target) {
   if (!Enabled() || !GuestHeap(target) || !GuestHeap(cell)) return;
@@ -260,14 +269,15 @@ void UpgradeValueStored(uint8_t* base, uint32_t cell, uint32_t type, uint32_t ta
       if (raw == 0) return;
       const std::string owner = Owner();
       const int tier = var >> 8;
-      Owned(owner, tier);
       // Upgrade Cap: an upgrade the figure owns works only once its tier arrived. The characters'
       // own scripts read the same flags through "Minion - Get Upgrade Details" (109_Djini and
       // 009_Eruptor level.bld, 2026-12-18), so a 0 here turns the upgrade off in play too.
       // One chain for everyone counts the same whoever owns the upgrade, so a figure not read yet
       // is held to it too.
+      const bool open = TierOpen(owner, tier);
+      if (open) Owned(owner, tier);
       if (!UpgradeCapOn() || (owner.empty() && (PerCharacter() || tier > 7))) return;
-      if (TierOpen(owner, tier)) {
+      if (open) {
         static std::mutex on_mutex;
         static std::set<std::string> on;
         const std::string what = owner + ": " + SlotName(tier);

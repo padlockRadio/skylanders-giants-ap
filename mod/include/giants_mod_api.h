@@ -41,6 +41,9 @@ enum GiantsModLogLevel { GIANTS_MOD_LOG_DEBUG = 0, GIANTS_MOD_LOG_INFO = 1, GIAN
 /* Gold and XP awards (the game's "Game - Award Money" and "Game - Award Experience" macros). */
 enum GiantsModAward { GIANTS_MOD_AWARD_GOLD = 1, GIANTS_MOD_AWARD_XP = 2 };
 
+/* A figure's progress, for figure_stat_locked. */
+enum GiantsModStat { GIANTS_MOD_STAT_UPGRADE = 1, GIANTS_MOD_STAT_HAT = 2, GIANTS_MOD_STAT_LEVEL = 3 };
+
 /* One piece of a banner's text, in its colour (0xAABBGGRR, as ImGui's IM_COL32). */
 typedef struct GiantsModTextPart {
   const char* text; /* UTF-8 */
@@ -145,6 +148,12 @@ typedef struct GiantsModEvents {
      menu text; when locked, a short reason (UTF-8) may be written to `why` (at most `why_size`
      bytes, NUL included). Nonzero: locked. */
   int (*figure_locked)(uint16_t toy, uint16_t variant, int german, char* why, size_t why_size);
+  /* What of a figure's progress is locked now, for the padlocks in the portal menu: `kind` a
+     GiantsModStat. An upgrade (`number` 1-7, 8 the Soul Gem upgrade, 9 Wow Pow) or a hat (`number`
+     the figure's hat value): nonzero when locked. The level (`number` unused): the highest level
+     allowed, 0 for no cap. Asked every frame, so it must be quick. Check events->size before
+     setting it: older games lack it. */
+  int (*figure_stat_locked)(uint16_t toy, uint16_t variant, int kind, int number);
 } GiantsModEvents;
 
 /* Exported by the mod. Return nonzero to stay loaded; 0 unloads it (say why with host->log).

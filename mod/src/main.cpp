@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
@@ -175,6 +176,15 @@ int OnFigureLocked(uint16_t toy, uint16_t variant, int german, char* why, size_t
   return 1;
 }
 
+int OnFigureStatLocked(uint16_t toy, uint16_t variant, int kind, int number) {
+  switch (kind) {
+    case GIANTS_MOD_STAT_UPGRADE: return UpgradeLocked(toy, variant, number) ? 1 : 0;
+    case GIANTS_MOD_STAT_HAT: return HatWearable(number - 1) ? 0 : 1;  // the figure's value: its id + 1
+    case GIANTS_MOD_STAT_LEVEL: return LevelCap();
+    default: return 0;
+  }
+}
+
 void OnShutdown() {
   StopGold();
   StopBridge();
@@ -191,7 +201,7 @@ std::filesystem::path FromUtf8(const char* text) {
 extern "C" GIANTS_MOD_EXPORT int GiantsModInit(const GiantsModHost* host, GiantsModEvents* events) {
   using namespace giantsrecomp::ap;
   if (!host || !events || host->api_version < kNeededApi || host->size < sizeof(GiantsModHost) ||
-      events->size < sizeof(GiantsModEvents)) {
+      events->size < offsetof(GiantsModEvents, figure_stat_locked)) {
     if (host && host->log) {
       host->log(GIANTS_MOD_LOG_ERROR, "Archipelago: this GiantsRecomp is too old for this archipelago.dll; update the game");
     }
@@ -225,5 +235,9 @@ extern "C" GIANTS_MOD_EXPORT int GiantsModInit(const GiantsModHost* host, Giants
   events->award_after = AwardAfter;
   // A figure stays locked in the portal menu (and on a USB portal) until its item arrives.
   events->figure_locked = OnFigureLocked;
+  // The menu's padlocks on a figure's upgrades, hat and level: only in a game that asks for them.
+  if (events->size >= offsetof(GiantsModEvents, figure_stat_locked) + sizeof(events->figure_stat_locked)) {
+    events->figure_stat_locked = OnFigureStatLocked;
+  }
   return 1;
 }

@@ -13,4 +13,8 @@ namespace giantsrecomp::ap {
 // "purchased" turn into checks.
 void UpgradeValueStored(uint8_t* base, uint32_t cell, uint32_t type, uint32_t target);
 
+// For the portal menu's padlocks: whether the Upgrade Cap turns this tier (1-7, 8 the Soul Gem
+// upgrade, 9 Wow Pow) of a figure off now.
+bool UpgradeLocked(uint16_t toy, uint16_t variant, int tier);
+
 }  // namespace giantsrecomp::ap
