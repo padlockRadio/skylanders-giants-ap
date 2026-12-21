@@ -20,8 +20,8 @@ void CollectionAssignment(uint8_t* base, uint32_t target);
 
 // From the value store hook (health_hook.cpp ScriptStoreValueHook, 0x821E4328 in sub_821E42D8): an
 // evaluated value about to be stored, its 4 bytes at `cell`, its type descriptor `type`, into
-// `target` (of type `target_type`). Reads a hat's id, and for a pickup whose check was sent already
-// turns the game's "collected?" question (-1) into 1, so the pickup doesn't appear again.
+// `target` (of type `target_type`). Reads a hat's id, and turns a pickup's own "collected?" question
+// (-1) into 1 when its check was sent already, so it doesn't appear again in its level.
 void CollectionValueStored(uint8_t* base, uint32_t cell, uint32_t type, uint32_t target, uint32_t target_type);
 
 // From the use-macro hook (soul_gem_hook.cpp, sub_821C4490), before the macro runs: true when it

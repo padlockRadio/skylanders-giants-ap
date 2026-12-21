@@ -161,6 +161,11 @@ struct Pending {
 };
 thread_local Pending g_pending;
 
+// Whether the "collected" question about to come is a pickup's own, asked when it appears in its level (or
+// the level's list of goals about it), from what the macro is given: the same in all 20 level files. The
+// accolades, the shops and the Luck-O-Tron ask about others.
+thread_local bool g_pickup_asks = false;
+
 // Whether the hat with this id was bought in this slot.
 bool HatBought(int32_t id) {
   if (!PickupLocationsOf(id).empty()) return true;
@@ -174,6 +179,23 @@ void BoughtHat(int32_t id) {
   const bool check = hat && ShopHatsInSeed();
   if (check && !IsChecked(hat->location)) Check(hat->location);
   RememberPickup(kShopLevel, id, check ? std::string_view(hat->location) : kNoLocation);
+}
+
+// Whether this level's pickup of this kind (the hat: the one last bound) was found in this slot.
+bool FoundHere(Kind kind) {
+  const std::string level = CurrentLevel();
+  const Chapter* c = ChapterOfLevel(level);
+  if (!c) return false;
+  const std::string chapter = c->name;
+  switch (kind) {
+    case kHat: return g_hat_id_known && !PickupLocation(level, g_hat_id).empty();
+    case kStoryScroll: return IsChecked(chapter + ": Story Scroll");
+    case kWingedSapphire: return IsChecked(chapter + ": Winged Sapphire");
+    case kLegendaryTreasure: return IsChecked(chapter + ": Legendary Treasure");
+    case kLuckOTron: return IsChecked(chapter + ": Luck-O-Tron Wheel");
+    case kSoulGem: return IsChecked(chapter + ": Soul Gem");
+    default: return false;
+  }
 }
 
 void PickedUp(Kind kind) {
@@ -301,6 +323,13 @@ void CollectionParameterValue(uint8_t* base, uint32_t param, uint32_t value) {
   if (base[name] == 'c' && std::memcmp(base + name, kCollected, sizeof(kCollected)) == 0) role = kRoleCollected;
   if (base[name] == 'h' && std::memcmp(base + name, kHatId, sizeof(kHatId)) == 0) role = kRoleId;
   if (g_saved_value != kSavedOther && base[name] == 'v' && std::memcmp(base + name, kVal, sizeof(kVal)) == 0) g_binding_value = true;
+  static constexpr char kWidgetId[] = "widget id";
+  if (base[name] == 'w' && std::memcmp(base + name, kWidgetId, sizeof(kWidgetId)) == 0) {
+    // A level's wheel gives none (-1, its level's own); the Luck-O-Tron's menus go through them all.
+    const uint32_t stack = LoadBE<uint32_t>(base + value + 8);
+    if (!GuestHeap(stack) || LoadBE<uint32_t>(base + stack + 8) != 0) g_pickup_asks = false;
+    return;
+  }
   if (role == kNoRole) return;
   const uint32_t macro = LoadBE<uint32_t>(base + param + 0x38);
   if (!GuestHeap(macro)) return;
@@ -311,6 +340,9 @@ void CollectionParameterValue(uint8_t* base, uint32_t param, uint32_t value) {
     g_hat_id_known = false;
     const std::string_view from = FirstItemName(base, LoadBE<uint32_t>(base + value + 8), 0x1C);
     g_hat_id_shop = from == "item def" || from == "store item def";
+    // A box gives its own hat's id (two items: itself, its id); the accolades count through all ids (one).
+    const uint32_t stack = LoadBE<uint32_t>(base + value + 8);
+    g_pickup_asks = !g_hat_id_shop && GuestHeap(stack) && LoadBE<uint32_t>(base + stack + 8) == 2;
     g_pending = {kind, role};
     return;
   }
@@ -321,6 +353,7 @@ void CollectionParameterValue(uint8_t* base, uint32_t param, uint32_t value) {
   const int32_t literal = int32_t(LoadBE<uint32_t>(base + stack + 0x20));
   if (literal < 1) return;
   g_pending = {};  // a pickup: nothing to answer
+  g_pickup_asks = false;
   // Every collectible is only a check (0.0.12): its save write is left out, so the game's collection
   // fills in only from the items received (CollectionValueStored), not from what was picked up.
   g_hold_save_until = std::chrono::steady_clock::now() + std::chrono::milliseconds(50);
@@ -334,6 +367,17 @@ void CollectionParameterBound(uint8_t* base, uint32_t param) {
   static constexpr char kTag[] = "tag data";
   const uint32_t name = LoadBE<uint32_t>(base + param + 0x1C) & ~1u;
   if (!GuestHeap(name)) return;
+  // Whose pickup a "collected" is about: a level's scroll, sapphire, treasure or wheel gives the level it
+  // is in, a Soul Gem its Skylander's name; the accolades and the list of goals give theirs otherwise.
+  static constexpr char kTitle[] = "adventure title";
+  static constexpr char kChampion[] = "champion name";
+  const bool title = base[name] == 'a' && std::memcmp(base + name, kTitle, sizeof(kTitle)) == 0;
+  if (title || (base[name] == 'c' && std::memcmp(base + name, kChampion, sizeof(kChampion)) == 0)) {
+    const uint32_t stack = LoadBE<uint32_t>(base + param + 0x30);
+    g_pickup_asks = title ? FirstItemName(base, stack, 8) == "Current Adventure Title"
+                          : FirstItemName(base, stack, 0x1C) == "upgrade minion's name";
+    return;
+  }
   if (base[name] == 't' && std::memcmp(base + name, kTag, sizeof(kTag)) == 0) {
     // Bound just before the "save param info": the figure. Of the global scripts only the XP award (its
     // read and its write) starts from its own variable "joined data"; the others read to show or use it.
@@ -483,11 +527,17 @@ void CollectionValueStored(uint8_t* base, uint32_t cell, uint32_t type, uint32_t
   // the value becomes 1, so the macro takes its set path, whose save is left out (SkipMacro), and the
   // script sees "collected".
   if (value != -1 || REXCVAR_GET(archipelago_keep_local_rewards)) return;
-  // Before 0.0.12 a checked pickup was answered "collected" here, but the game asks the same question
-  // for its collection screens, its hat menu and its accolades (Achievement: Hint Scholar after one
-  // Story Scroll, a hat wearable before its item came), and for scrolls, sapphires and the others it
-  // binds no id to tell them apart. Now only a hat whose item arrived is answered "collected"; the
-  // others keep the game's own answer (a pickup checked already shows again, and sends nothing new).
+  // The game asks the same question for its collection screens, its hat menu and its accolades: answered
+  // "collected" there, a checked pickup gave Achievement: Hint Scholar after one Story Scroll and a hat
+  // before its item came (before 0.0.12). So only the pickup itself is told, in its own level, and stays
+  // away on a replay (0.0.19); elsewhere only a hat whose item arrived is "collected".
+  if (std::exchange(g_pickup_asks, false) && FoundHere(pending.kind)) {
+    if (pending.kind == kHat) g_hat_id_known = g_hat_id_shop = false;
+    StoreBE<uint32_t>(base + cell, 1u);
+    // The next save write is this answer's own.
+    g_hold_save_until = std::chrono::steady_clock::now() + std::chrono::milliseconds(500);
+    return;
+  }
   if (pending.kind != kHat) return;
   std::string location;
   const bool received = HatReceived(location);

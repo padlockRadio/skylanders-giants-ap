@@ -1,6 +1,6 @@
 # Skylanders Giants Setup Guide
 
-Version 0.0.18 has the Skylanders Giants Client and the game's side of the link. It is a test
+Version 0.0.19 has the Skylanders Giants Client and the game's side of the link. It is a test
 version: what the game reports as checks is still being confirmed in play (see "What counts" below).
 
 ## Requirements
@@ -41,6 +41,8 @@ in the client shows where it is.
   Skylanders arrive when you first connect. Figures the seed's figure pool leaves out stay locked.
 - The goal is sent by itself: when you finish the last chapter (Kaos), or when you have the
   Legendary Treasures the seed asks for.
+- A Soul Gem, hat box or other collectible you already found doesn't appear again when you replay its
+  level.
 
 ## What counts so far
 

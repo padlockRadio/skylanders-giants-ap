@@ -155,6 +155,33 @@ static int32_t Collection(const std::string& kind, int32_t collected, int32_t id
   if (answer == 1) EXPECT(g_events.macro_used(save) == 1);  // never saved by the game
   return answer;
 }
+// A level's pickup (not a hat) asking whether it is collected, as every level's script does it: its
+// "adventure title" (a Soul Gem: "champion name") from `from`, a wheel's "widget id" too.
+static int32_t PickupAsks(const std::string& kind, const char* from, bool own_wheel = true) {
+  static const uint32_t save = Macro("Save - Collection Get/Set Internal");
+  const uint32_t macro = Macro("Save - Collection Get/Set - " + kind);
+  const bool gem = kind == "Champion Token";
+  g_events.macro_used(macro);
+  const uint32_t whose = Variable(gem ? "champion name" : "adventure title", macro);
+  Put(whose + 0x30, Stack(gem ? Variable(from) : Structure(from)));
+  g_events.parameter_bound(whose);
+  if (kind == "UpgradeOTron Widget") Bind(Variable("widget id", macro), own_wheel ? Stack(0, -1) : Stack(Variable("wheel")), own_wheel ? -1 : 3);
+  const int32_t answer = Bind(Variable("collected", macro), Stack(0, -1), -1);
+  EXPECT(g_events.macro_used(save) == (answer == 1));  // an answer given is never saved
+  return answer;
+}
+// A hat box asking the same about its hat: its "hat id" from itself and its field.
+static int32_t BoxAsks(int32_t id) {
+  const uint32_t macro = Macro("Save - Collection Get/Set - Hat Collectable");
+  const uint32_t stack = New(0x28), items = New(8);
+  Put(items, Variable("me"));
+  Put(items + 4, Variable("my hat"));
+  Put(stack + 8, 2);
+  Put(stack + 0x14, items);
+  g_events.macro_used(macro);
+  Bind(Variable("hat id", macro), stack, id);
+  return Bind(Variable("collected", macro), Stack(0, -1), -1);
+}
 static void Banner(const GiantsModTextPart* parts, uint32_t count) {
   std::string s;
   for (uint32_t i = 0; i < count; ++i) s += parts[i].text;
@@ -344,6 +371,16 @@ int main(int argc, char** argv) {
   EXPECT(SaveVal("pp_Hat", 84) == 0);  // found above, but its item is still to come
   g_level = "Level_213_Tutotial";
 
+  // Played again: this level's box stays away, one not opened yet doesn't, and neither the accolades (an id
+  // alone) nor another level take the hat for collected.
+  EXPECT(BoxAsks(83) == 1);
+  EXPECT(events.macro_used(Macro("Save - Collection Get/Set Internal")) == 1);
+  EXPECT(BoxAsks(82) == -1);
+  EXPECT(Collection("Hat Collectable", -1, 83) == -1);
+  g_level = "Level_201";
+  EXPECT(BoxAsks(83) == -1);
+  g_level = "Level_213_Tutotial";
+
   // A Winged Sapphire: a check, and its "You found a Charm" left out; a Legendary Treasure's stays.
   const uint32_t charm_report = Macro("UI - Theatrical Report - Charm - Create");
   Collection("Fairy Token", 1);
@@ -353,6 +390,28 @@ int main(int argc, char** argv) {
   Collection("Fairy Token", 1);
   Collection("Legendary Treasure ", 1);
   EXPECT(events.macro_used(charm_report) == 0);
+
+  // Those checked stay away on a replay: only when the level's own pickup asks, not the accolades (another
+  // level's title) or the Luck-O-Tron's menu (each wheel's id), and only the kinds checked in this chapter.
+  constexpr const char* kHere = "Current Adventure Title";
+  EXPECT(PickupAsks("Fairy Token", kHere) == 1);
+  EXPECT(PickupAsks("Legendary Treasure ", kHere) == 1);
+  EXPECT(PickupAsks("Fairy Token", "level progression data") == -1);
+  EXPECT(PickupAsks("Story Tablet", kHere) == -1);
+  Collection("Story Tablet", 1);
+  EXPECT(PickupAsks("Story Tablet", kHere) == 1);
+  EXPECT(PickupAsks("Story Tablet", "level progression data") == -1);
+  EXPECT(PickupAsks("UpgradeOTron Widget", kHere) == -1);
+  Collection("UpgradeOTron Widget", 1);
+  EXPECT(PickupAsks("UpgradeOTron Widget", kHere) == 1);
+  EXPECT(PickupAsks("UpgradeOTron Widget", kHere, false) == -1);
+  EXPECT(PickupAsks("Champion Token", "upgrade minion's name") == -1);
+  events.soul_gem("Level_213_Tutotial");
+  EXPECT(PickupAsks("Champion Token", "upgrade minion's name") == 1);
+  EXPECT(PickupAsks("Champion Token", "other") == -1);
+  g_level = "Level_201";
+  EXPECT(PickupAsks("Story Tablet", kHere) == -1);
+  g_level = "Level_213_Tutotial";
 
   // The chapter lock: with one Progressive Chapter Unlock, Flynn's "yes" to Chapter 3 (two finished)
   // becomes a "no"; the dialogue's own answer, other dialogues and an open chapter are left alone.
