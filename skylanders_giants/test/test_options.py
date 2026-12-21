@@ -57,11 +57,42 @@ class TestHats(unittest.TestCase):
                 self.assertEqual({ids[i] for i in world.fill_slot_data()["hats_without_item"]},
                                  set(ids.values()) - set(expected))
 
-    def test_chests_only_as_needed(self) -> None:
-        chests = [sum(": Chest " in loc.name for loc in generate([options], 1).get_locations(1))
-                  for options in ({}, {"figure_pool": 1}, {"chestsanity": True})]
-        self.assertEqual(chests[:2], [2, 0])
-        self.assertGreater(chests[2], 52)
+    def test_every_collectible_has_its_item(self) -> None:
+        """Soul Gems, treasures, scrolls, sapphires and wheels: as many items as checks, whatever the
+        options, and no more variants unlocked than the checks are short of."""
+        from itertools import product
+        from ..items import soul_gem_item, legendary_treasure_item
+        labels = {": Soul Gem": "Soul Gem (", ": Legendary Treasure": "Legendary Treasure (",
+                  ": Story Scroll": "Story Scroll (", ": Winged Sapphire": "Winged Sapphire (",
+                  ": Luck-O-Tron Wheel": "Luck-O-Tron Wheel ("}
+        for pool, variants, cap, chests, achievements, upgrades in product((0, 1), repeat=6):
+            options = {"figure_pool": pool, "variants": variants, "level_cap": cap, "chestsanity": chests,
+                       "achievementsanity": achievements, "upgradesanity": upgrades}
+            with self.subTest(options):
+                multiworld = generate([options], 1)
+                world = multiworld.worlds[1]
+                names = [i.name for i in multiworld.itempool]
+                for end, start in labels.items():
+                    checks = [loc for loc in multiworld.get_locations(1) if loc.name.endswith(end)]
+                    items = [n for n in names if n.startswith(start)]
+                    self.assertEqual((len(items), len(set(items))), (len(checks), len(checks)), start)
+                self.assertLessEqual({soul_gem_item(c.soul_gem) for c in world.chapters if c.soul_gem}
+                                     | {legendary_treasure_item(c.name) for c in world.chapters if c.legendary_treasures},
+                                     set(names))
+                if not variants or pool:
+                    self.assertEqual(world.unlocked_variants, [])
+                else:
+                    self.assertLessEqual(len(world.unlocked_variants), 17)
+                figures = {f.name for f in world.pool_figures}
+                self.assertEqual(sorted(figures), sorted([n for n in names if n in figures] + [
+                    f.name for f in world.starting_figures + world.unlocked_variants]))
+
+    def test_checks_added_only_as_needed(self) -> None:
+        def count(options: dict, label: str) -> int:
+            return sum(label in loc.name for loc in generate([options], 1).get_locations(1))
+        self.assertEqual([count({}, ": Chest "), count({}, "Achievement: ")], [68, 20])
+        giants = {"figure_pool": 1}
+        self.assertEqual([count(giants, ": Chest "), count(giants, "Achievement: ")], [43, 0])
 
     def test_shop_hats_need_their_shop(self) -> None:
         from BaseClasses import CollectionState
@@ -90,7 +121,8 @@ class TestNotInGameYet(unittest.TestCase):
         options = multiworld.worlds[1].options
         for name, off in NOT_IN_GAME_OFF.items():
             self.assertEqual(getattr(options, name).value, off, name)
-        names = {loc.name for loc in multiworld.get_locations(1)}
+        # Achievements can be checks without their option ("Skystones Superstar" is finishing Chapter 4).
+        names = {loc.name for loc in multiworld.get_locations(1) if not loc.name.startswith("Achievement: ")}
         self.assertFalse(any(n.startswith(("Heroic Challenge", "Arena")) or "Skystones" in n
                              for n in names))
 

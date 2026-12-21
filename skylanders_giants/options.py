@@ -147,7 +147,7 @@ class GoldXpBoosts(Range):
 
 class Chestsanity(Toggle):
     """Every treasure chest is a check (up to 4 a chapter). The game reports them; not yet confirmed in play.
-    If disabled, only as many chests are checks as the seed needs to hold all its figures and hats."""
+    If disabled, only as many chests are checks as the seed needs to hold all its items."""
     display_name = "Chestsanity"
 
 
@@ -171,7 +171,8 @@ class Stonesanity(Toggle):
 
 class Achievementsanity(Toggle):
     """The game's 45 achievements are checks. The ones that take skill, luck or a long grind (Nightmare,
-    no-damage runs, Skystones tricks, level 15, 65,000 treasure) only ever hold filler."""
+    no-damage runs, Skystones tricks, level 15, 65,000 treasure) only ever hold filler.
+    If disabled, the others are still checks when the treasure chests aren't enough to hold all items."""
     display_name = "Achievementsanity"
 
 

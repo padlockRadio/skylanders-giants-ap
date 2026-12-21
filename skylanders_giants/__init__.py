@@ -6,6 +6,7 @@ files in the game's Archipelago folder. See docs/setup_en.md.
 """
 import json
 import logging
+from collections.abc import Sequence
 from importlib import resources
 from itertools import combinations
 from typing import Any, ClassVar
@@ -16,7 +17,7 @@ from rule_builder.rules import And, CanReachLocation, Has, HasAny, HasFromList, 
 from worlds.AutoWorld import WebWorld, World
 from worlds.LauncherComponents import Component, Type, components, launch as launch_component
 
-from .data.achievements import ACHIEVEMENTS, achievement_location
+from .data.achievements import ACHIEVEMENTS, Achievement, achievement_location
 from .data.levels import ARENAS, PACKS, HAT_IDS, PICKUP_NEEDS, SHOP_HATS, STORY, Chapter
 from .items import (
     BOOST_ITEM, FIGURES, FIGURES_BY_NAME, PAINT_ONLY_BASE, FILLER, GAME, GLOBAL_UPGRADE, ITEM_GROUPS, ITEM_NAME_TO_ID,
@@ -70,6 +71,7 @@ class SkylandersGiantsWorld(World):
 
     pool_figures: list[Figure]
     starting_figures: list[Figure]
+    unlocked_variants: list[Figure]  # besides the starting figures; see _add_checks_for_items
     hats_without_item: list[int]
 
     # Generation ----------------------------------------------------------------------------------
@@ -91,6 +93,7 @@ class SkylandersGiantsWorld(World):
             if (all_compatible or f.giants_release) and (o.variants or not f.is_variant)
         ]
         self._pick_start()
+        self.unlocked_variants = []
         self.chapters: list[Chapter] = list(STORY) + (list(PACKS) if all_compatible else [])
 
     def _named_figure(self, option, value: str, allowed: list[Figure]) -> Figure:
@@ -228,10 +231,9 @@ class SkylandersGiantsWorld(World):
         if o.upgradesanity:
             self._create_upgrade_locations(hub)
         if o.achievementsanity:
-            self._create_achievement_locations(hub)
+            self._create_achievement_locations(hub, ACHIEVEMENTS)
 
-        if not o.chestsanity:
-            self._add_chests_for_items()
+        self._add_checks_for_items(hub)
 
         final = STORY[-1]
         victory = SkylandersGiantsLocation(self.player, "Kaos Defeated", None, self.multiworld.get_region(final.name, self.player))
@@ -245,15 +247,29 @@ class SkylandersGiantsWorld(World):
         return sum(1 for loc in self.multiworld.get_unfilled_locations(self.player)
                    if loc.progress_type != LocationProgressType.EXCLUDED)
 
-    def _add_chests_for_items(self) -> None:
-        """Without Chestsanity: treasure chests become checks after all, as many as the required items
-        (every hat among them) are short of. Every chapter's first chest opened, then the second..."""
-        short = len(self._required_items()) - self._open_slots()
-        chests = [(k, c, name, rule) for c in self.chapters for names in (chapter_locations(c)["chest"],)
-                  for k, (name, rule) in enumerate(zip(names, self.pickup_rules(c, "chest", names)))]
-        chests.sort(key=lambda chest: chest[0])
-        for _, c, name, rule in chests[:max(0, short)]:
-            self._add(self.multiworld.get_region(c.name, self.player), name, rule)
+    def _add_checks_for_items(self, hub: Region) -> None:
+        """Every collectible is a check and an item, but the figures and chapter unlocks have few checks of
+        their own. As many as are short come from checks whose option is off: treasure chests (every
+        chapter's first opened, then the second...), then achievements. If that isn't enough either (every
+        figure with variants), the last few variants start unlocked instead of being in the pool."""
+        o = self.options
+        if not o.chestsanity:
+            chests = [(k, c, name, rule) for c in self.chapters for names in (chapter_locations(c)["chest"],)
+                      for k, (name, rule) in enumerate(zip(names, self.pickup_rules(c, "chest", names)))]
+            chests.sort(key=lambda chest: chest[0])
+            for _, c, name, rule in chests[:max(0, self._short_of_checks())]:
+                self._add(self.multiworld.get_region(c.name, self.player), name, rule)
+        if not o.achievementsanity:
+            easy = [a for a in ACHIEVEMENTS if not a.hard]  # the hard ones only take filler
+            self._create_achievement_locations(hub, easy[:max(0, self._short_of_checks())])
+        short = self._short_of_checks()
+        if short > 0:
+            variants = [f for f in self.pool_figures if f.is_variant and f.kind == "skylander"
+                        and f not in self.starting_figures]
+            self.unlocked_variants = self.random.sample(variants, min(short, len(variants)))
+
+    def _short_of_checks(self) -> int:
+        return len(self._required_items()) - self._open_slots()
 
     def _create_shop_locations(self, hub: Region) -> None:
         """The hats Auric and Hatterson sell, each a check of its own."""
@@ -276,12 +292,12 @@ class SkylandersGiantsWorld(World):
     def _reach(self, location: str, region: str) -> Rule:
         return CanReachLocation(location, parent_region_name=region)
 
-    def _create_achievement_locations(self, hub: Region) -> None:
+    def _create_achievement_locations(self, hub: Region, achievements: Sequence[Achievement]) -> None:
         o = self.options
         region = lambda n: self.multiworld.get_region(STORY[n - 1].name, self.player)  # noqa: E731
         skylanders = [f.name for f in self.pool_figures if f.kind == "skylander"]
         kaos = HasFromList(*skylanders, count=min(o.skylanders_for_kaos.value, len(skylanders)))
-        for a in ACHIEVEMENTS:
+        for a in achievements:
             name = achievement_location(a)
             if a.kind == "chapter":
                 where, rule = region(a.arg), None
@@ -378,33 +394,21 @@ class SkylandersGiantsWorld(World):
         return self.random.choice(FILLER)
 
     def create_items(self) -> None:
-        o = self.options
-        for f in self.starting_figures:
+        for f in self.starting_figures + self.unlocked_variants:
             self.multiworld.push_precollected(self.create_item(f.name))
         # The second chapter's unlock in the first sphere: the first is a single chapter, and fill
         # could run out of room before anything opened (about 1 seed in 20).
         self.multiworld.local_early_items[self.player][PROGRESSIVE_CHAPTER] = 1
 
-        required = self._required_items()
-        gems = self._gem_items()
-        treasures = [legendary_treasure_item(c.name) for c in self.chapters if c.legendary_treasures]
-        optional = [name for name in gems + treasures if name not in required]
-        optional += [n for c in self.chapters for n in collectible_items(c) if not n.startswith("Soul Gem (")]
-
+        pool = self._required_items()
         unfilled = self.multiworld.get_unfilled_locations(self.player)
         open_slots = len(unfilled)
         # Excluded locations (the hard achievements) only take filler, so filler must be left for each.
         excluded = sum(1 for loc in unfilled if loc.progress_type == LocationProgressType.EXCLUDED)
-        if len(required) > open_slots - excluded:
+        if len(pool) > open_slots - excluded:
             raise OptionError(
-                f"{self.player_name}: {len(required)} required items but only {open_slots - excluded} locations "
-                f"that can hold them. Turn on Chestsanity or Achievementsanity, or use a smaller "
-                f"figure pool or no Variants.")
-        room = open_slots - excluded - len(required)
-        if len(optional) > room:
-            # Drop from the end: collectibles first, then treasures and Soul Gems.
-            optional = optional[:room]
-        pool = required + optional
+                f"{self.player_name}: {len(pool)} required items but only {open_slots - excluded} locations "
+                f"that can hold them. Use a smaller figure pool, no Variants or no Level Cap.")
         # The game's hat ids without an item (the adventure packs' with Giants Releases): Hat Cap lets
         # those be worn once found.
         names = {hat_id: hat_item(c, k) for c, ids in HAT_IDS.items() for k, hat_id in enumerate(ids, 1)}
@@ -413,24 +417,15 @@ class SkylandersGiantsWorld(World):
         pool += [self.get_filler_item_name() for _ in range(open_slots - len(pool))]
         self.multiworld.itempool += [self.create_item(name) for name in pool]
 
-    def _gem_items(self) -> list[str]:
-        return [soul_gem_item(c.soul_gem) for c in self.chapters if c.soul_gem]
-
     def _required_items(self) -> list[str]:
-        """The items every seed has: what the logic asks for, and every hat (as many as there are hat
-        checks). Anything else gives way when there are more items than checks."""
+        """The items every seed has: what the logic asks for, and one for each collectible's check (hats,
+        Soul Gems, Legendary Treasures, Story Scrolls, Winged Sapphires and Luck-O-Tron wheels). The rest
+        of the pool is filler."""
         o = self.options
-        required = [f.name for f in self.pool_figures if f not in self.starting_figures]
+        required = [f.name for f in self.pool_figures if f not in self.starting_figures + self.unlocked_variants]
         required += [PROGRESSIVE_CHAPTER] * (len(STORY) - 1)
         if o.level_cap:
             required += [LEVEL_CAP_ITEM] * LEVEL_CAP_ITEMS
-        if o.goal == o.goal.option_legendary_treasures:
-            # Only the story's treasures count toward the goal (the client counts those 16), so only
-            # they are required; the adventure packs' stay optional like any other treasure.
-            required += self._goal_treasures()
-        if o.upgradesanity:
-            # A Soul Gem Upgrade needs its Soul Gem item.
-            required += [g for g in self._gem_items() if g in self._gem_owners()]
         if o.upgradesanity:
             # The shop is gated by these (an upgrade's location needs its tier), so all of them go in.
             if o.upgrade_progression == o.upgrade_progression.option_progressive_upgrades:
@@ -442,12 +437,9 @@ class SkylandersGiantsWorld(World):
                          if "Wow Pow" in upgrade_slots(figures)]
         required += [hat_item(c.name, k) for c in self.chapters for k in range(1, c.hats + 1)]
         required += SHOP_HAT_ITEMS
+        required += [legendary_treasure_item(c.name) for c in self.chapters if c.legendary_treasures]
+        required += [name for c in self.chapters for name in collectible_items(c)]  # Soul Gems too
         return required
-
-    def _gem_owners(self) -> set[str]:
-        """Soul Gem items an upgrade location asks for."""
-        return {soul_gem_item(owner) for owner, figures in self._upgrade_owners().items()
-                if "Soul Gem Upgrade" in upgrade_slots(figures)}
 
     def _goal_treasures(self) -> list[str]:
         """The Legendary Treasures the Legendary Treasures goal counts: the story chapters' only, as the

@@ -17,8 +17,6 @@ figures are items, and unlocking the base unlocks its variants.
 With Hat Cap, Skylanders can only wear hats you've received: a Skylander that joins wearing one you
 haven't received has it taken off. The figure itself keeps its hat, which shows again once received.
 That goes for the hats the shops sell as well: buying one is its check, wearing it needs its item.
-Every hat that is a check is an item too, in every seed. With many figures there can be more of those than
-checks; then some treasure chests are checks even without Chestsanity.
 
 ## What is the goal?
 
@@ -42,6 +40,11 @@ challenges and upgrades bought from Persephone.
 Figures, chapter unlocks, Level Cap Increases, and every chapter's collectibles: Soul Gems, Legendary
 Treasures, hats, Story Scrolls, Winged Sapphires and Luck-O-Tron wheels. As filler: gold, XP and Gold and
 XP Boosts. Treasure chests are only locations.
+
+Every collectible that is a check is an item too, in every seed. The figures have no checks of their own, so
+as many treasure chests, then achievements, are checks as it takes to hold everything, even without
+Chestsanity and Achievementsanity. With all figures and Variants as Items that can still be a few too
+few; then that many variants, picked at random, start unlocked.
 
 Picking up a collectible sends its check and nothing else: the game's collection, its hat menu and the
 accolades that count collectibles fill in only from items received. Received gold and XP are added to
