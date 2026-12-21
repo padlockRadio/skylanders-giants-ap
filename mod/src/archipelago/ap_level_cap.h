@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include <cstdint>
+
 namespace giantsrecomp::ap {
 
 // The part of an XP award (the XP the Skylander would get) that may be given now. The figures on the
@@ -10,5 +12,12 @@ namespace giantsrecomp::ap {
 // since are counted on top, per figure, until its XP on the portal changes. With several Skylanders on
 // the portal the highest counts. `award` itself when there is no cap or no figure to read.
 double CapXpAward(double award);
+
+// What the game is told a figure's XP is: at most the cap's top, so a figure above the cap plays at it.
+// Its own XP stays on the figure.
+uint32_t CapXpRead(uint32_t xp);
+
+// Whether the figure with the most XP on the emulated portal is at the cap or above: no XP then.
+bool AtLevelCap();
 
 }  // namespace giantsrecomp::ap

@@ -30,6 +30,7 @@
 #include "archipelago/guest_read.h"
 
 #include "archipelago/ap_bridge.h"
+#include "archipelago/ap_level_cap.h"
 #include "archipelago/ap_state.h"
 
 
@@ -69,7 +70,7 @@ Kind KindOfMacro(std::string_view name) {
 
 // SkipMacro: a hat's or Soul Gem's save, armed by its "collected" 1, for the next 50 ms of this thread.
 thread_local std::chrono::steady_clock::time_point g_hold_save_until{};
-enum Skip : uint8_t { kSkipUnknown = 0, kSkipNever, kSkipSave, kSkipAlways, kSkipHatReport, kSkipCharmReport };
+enum Skip : uint8_t { kSkipUnknown = 0, kSkipNever, kSkipSave, kSkipAlways, kSkipHatReport, kSkipCharmReport, kSkipXpAward };
 std::array<std::atomic<uint64_t>, 4096> g_skip_keys{};
 std::array<std::atomic<uint8_t>, 4096> g_skip_kind{};
 
@@ -137,9 +138,18 @@ constexpr std::string_view kNoLocation = "(no check)";
 using Clock = std::chrono::steady_clock;
 constexpr auto kReportWait = std::chrono::seconds(15);
 thread_local Clock::time_point g_skip_charm_until{}, g_skip_equip_until{};
+// A hat box sets its answer, "Equip hat?", to -1 (none yet) when it loads, and again when it asks. The
+// first is made 0 (no) here, since the box waits forever for an answer to a question left out (play test
+// 2026-12-21). Whether that was seen: without it the question is let through.
+thread_local bool g_equip_answered = false, g_equip_asked = false;
 
-// Hat Cap: "Save - Get/Set Minion Save Val" is reading (or writing) the figure's hat, pp_Hat.
-thread_local bool g_hat_value = false;
+// Hat Cap and the level cap: which of a figure's values "Save - Get/Set Minion Save Val" is reading (or
+// writing): its hat (pp_Hat), its XP (pp_Exp) or another.
+enum SavedValue : uint8_t { kSavedOther = 0, kSavedHat, kSavedXp };
+thread_local SavedValue g_saved_value = kSavedOther;
+// "Game - Award Experience" reads the figure's XP to add to it and write it back: that read keeps the
+// real XP, or a figure above the cap would lose what it has.
+thread_local bool g_reading_for_award = false;
 thread_local bool g_binding_value = false;  // the next store is the binding of its "val", not the answer
 
 // A parameter of a collection macro being bound on this thread, for the value store hook
@@ -231,9 +241,9 @@ std::string_view FirstItemName(const uint8_t* base, uint32_t stack, uint32_t nam
   return GuestHeap(item) ? NameAt(base, LoadBE<uint32_t>(base + item + name_at)) : std::string_view{};
 }
 
-// The stores of two variables, by name: "val", what a figure's saved value was read into, and "Show
-// Player Stage", a hat box's step after its pop-up.
-enum StoredVar : uint8_t { kStoredOther = 1, kStoredVal, kStoredStage };
+// The stores of three variables, by name: "val", what a figure's saved value was read into, and a hat
+// box's "Show Player Stage" (its step after its pop-up) and "Equip hat?" (the answer it waits for).
+enum StoredVar : uint8_t { kStoredOther = 1, kStoredVal, kStoredStage, kStoredEquip };
 std::array<std::atomic<uint64_t>, 4096> g_stored_keys{};
 std::array<std::atomic<uint8_t>, 4096> g_stored_kind{};
 
@@ -245,7 +255,7 @@ StoredVar StoredVarOf(const uint8_t* base, uint32_t target) {
     return StoredVar(g_stored_kind[slot].load(std::memory_order_relaxed));
   }
   const std::string_view text = NameAt(base, name);
-  StoredVar kind = text == "Show Player Stage" ? kStoredStage : kStoredOther;
+  StoredVar kind = text == "Show Player Stage" ? kStoredStage : text == "Equip hat?" ? kStoredEquip : kStoredOther;
   if (text == "val") {  // that macro's own parameter, not some other script's "val"
     const uint32_t macro = LoadBE<uint32_t>(base + target + 0x38);
     if (GuestHeap(macro) && TextIs(base, LoadBE<uint32_t>(base + macro + 8), kSaveValMacro)) kind = kStoredVal;
@@ -290,7 +300,7 @@ void CollectionParameterValue(uint8_t* base, uint32_t param, uint32_t value) {
   Role role = kNoRole;
   if (base[name] == 'c' && std::memcmp(base + name, kCollected, sizeof(kCollected)) == 0) role = kRoleCollected;
   if (base[name] == 'h' && std::memcmp(base + name, kHatId, sizeof(kHatId)) == 0) role = kRoleId;
-  if (g_hat_value && base[name] == 'v' && std::memcmp(base + name, kVal, sizeof(kVal)) == 0) g_binding_value = true;
+  if (g_saved_value != kSavedOther && base[name] == 'v' && std::memcmp(base + name, kVal, sizeof(kVal)) == 0) g_binding_value = true;
   if (role == kNoRole) return;
   const uint32_t macro = LoadBE<uint32_t>(base + param + 0x38);
   if (!GuestHeap(macro)) return;
@@ -321,14 +331,25 @@ void CollectionParameterValue(uint8_t* base, uint32_t param, uint32_t value) {
 void CollectionParameterBound(uint8_t* base, uint32_t param) {
   if (!Enabled() || !GuestHeap(param)) return;
   static constexpr char kInfo[] = "save param info";
+  static constexpr char kTag[] = "tag data";
   const uint32_t name = LoadBE<uint32_t>(base + param + 0x1C) & ~1u;
-  if (!GuestHeap(name) || base[name] != 's' || std::memcmp(base + name, kInfo, sizeof(kInfo)) != 0) return;
+  if (!GuestHeap(name)) return;
+  if (base[name] == 't' && std::memcmp(base + name, kTag, sizeof(kTag)) == 0) {
+    // Bound just before the "save param info": the figure. Of the global scripts only the XP award (its
+    // read and its write) starts from its own variable "joined data"; the others read to show or use it.
+    g_reading_for_award = FirstItemName(base, LoadBE<uint32_t>(base + param + 0x30), 0x1C) == "joined data";
+    return;
+  }
+  if (base[name] != 's' || std::memcmp(base + name, kInfo, sizeof(kInfo)) != 0) return;
   // Of the macros with a "save param info" only this one reads the figure's values into "val". Which
   // value: the parameter's reference stack (+0x30) names it, a ScriptStructure (its name at +8).
   const uint32_t macro = LoadBE<uint32_t>(base + param + 0x38);
-  g_hat_value = GuestHeap(macro) &&
-                TextIs(base, LoadBE<uint32_t>(base + macro + 8), kSaveValMacro) &&
-                FirstItemName(base, LoadBE<uint32_t>(base + param + 0x30), 8) == "pp_Hat";
+  const bool for_award = std::exchange(g_reading_for_award, false);
+  g_saved_value = kSavedOther;
+  if (!GuestHeap(macro) || !TextIs(base, LoadBE<uint32_t>(base + macro + 8), kSaveValMacro)) return;
+  const std::string_view which = FirstItemName(base, LoadBE<uint32_t>(base + param + 0x30), 8);
+  if (which == "pp_Hat") g_saved_value = kSavedHat;
+  if (which == "pp_Exp" && !for_award) g_saved_value = kSavedXp;
 }
 
 namespace {
@@ -388,7 +409,6 @@ bool HatCapOn() { return SlotData("hat_cap") != "0" && !SlotData("hat_cap").empt
 // hasn't arrived reads as none. Only the answer changes: the figure keeps its hat, and the macro's
 // set path never stores "val".
 void HatValueStored(uint8_t* base, uint32_t cell) {
-  g_hat_value = false;
   const int32_t value = int32_t(LoadBE<uint32_t>(base + cell));
   if (value <= 0 || HatWearable(value - 1)) return;
   StoreBE<uint32_t>(base + cell, 0u);
@@ -398,23 +418,49 @@ void HatValueStored(uint8_t* base, uint32_t cell) {
   if (told.insert(value).second) REXLOG_INFO("Archipelago: hat {} taken off (Hat Cap: not received)", value - 1);
 }
 
+// The level cap: the figure's XP as the same macro answers it. The game works out the level from it each
+// time (health, damage, critical hits, the number on the screen), so an XP above the cap reads as the
+// cap's top. Only the answer changes, as with the hat: the figure keeps its XP.
+void XpValueStored(uint8_t* base, uint32_t cell) {
+  const uint32_t xp = LoadBE<uint32_t>(base + cell);
+  const uint32_t capped = CapXpRead(xp);
+  if (capped == xp) return;
+  StoreBE<uint32_t>(base + cell, capped);
+  static std::atomic<int> logged{0};
+  if (logged++ < 5) REXLOG_INFO("Archipelago: level cap {}: a figure with {} XP plays with {}", LevelCap(), xp, capped);
+}
+
 }  // namespace
 
 void CollectionValueStored(uint8_t* base, uint32_t cell, uint32_t type, uint32_t target, uint32_t target_type) {
   const bool binding = std::exchange(g_binding_value, false);
   const bool equip = g_skip_equip_until != Clock::time_point{};
-  if ((g_hat_value || equip) && !binding && GuestHeap(target) && type == LoadBE<uint32_t>(base + 0x826721D8u)) {
+  if (!binding && GuestHeap(target) && type == LoadBE<uint32_t>(base + 0x826721D8u) &&
+      (g_saved_value != kSavedOther || equip || LoadBE<uint32_t>(base + cell) == ~0u)) {
     const StoredVar var = StoredVarOf(base, target);
-    if (var == kStoredVal && g_hat_value) {
-      HatValueStored(base, cell);
+    if (var == kStoredVal && g_saved_value != kSavedOther) {
+      const SavedValue which = std::exchange(g_saved_value, kSavedOther);
+      if (which == kSavedHat) HatValueStored(base, cell);
+      if (which == kSavedXp) XpValueStored(base, cell);
+      return;
+    }
+    if (var == kStoredEquip && LoadBE<uint32_t>(base + cell) == ~0u) {
+      if (!Enabled() || REXCVAR_GET(archipelago_keep_local_rewards)) return;
+      if (std::exchange(g_equip_asked, false)) return;  // the question is on the screen after all
+      StoreBE<uint32_t>(base + cell, 0u);
+      g_equip_answered = true;
       return;
     }
     if (var == kStoredStage && equip && LoadBE<uint32_t>(base + cell) == 1u) {
       // A hat box after its pop-up: stage 1 asks "Equip hat immediately?" (an answer of yes put on the
-      // hat, play test 2026-12-21), stage 2 acts on the answer, none being no.
+      // hat, play test 2026-12-21), stage 2 acts on the answer, which is "no" since the box loaded: it
+      // brings the screen and the player back.
       const bool now = Clock::now() <= g_skip_equip_until;
       g_skip_equip_until = {};
-      if (!now) return;
+      if (!now || !g_equip_answered) {
+        g_equip_asked = true;
+        return;
+      }
       StoreBE<uint32_t>(base + cell, 2u);
       REXLOG_INFO("Archipelago: left out the hat box's \"Equip hat?\" (the hat is only a check)");
       return;
@@ -460,7 +506,7 @@ void CollectionValueStored(uint8_t* base, uint32_t cell, uint32_t type, uint32_t
 bool HatWearable(int32_t id) { return !HatCapOn() || id < 0 || HatIdReceived(id); }
 
 bool SkipMacro(uint8_t* base, uint32_t def) {
-  if (!Enabled() || REXCVAR_GET(archipelago_keep_local_rewards) || !GuestHeap(def)) return false;
+  if (!Enabled() || !GuestHeap(def)) return false;
   const uint32_t name = LoadBE<uint32_t>(base + def + 8);
   const uint64_t key = (uint64_t(def) << 32) | name;
   const size_t slot = (def >> 2) % g_skip_keys.size();
@@ -473,11 +519,16 @@ bool SkipMacro(uint8_t* base, uint32_t def) {
            : text == "UI - Theatrical Report - Hat - Create"      ? kSkipHatReport
            : text == "UI - Theatrical Report - Charm - Create"    ? kSkipCharmReport
            : text == "UI - Theatrical Report - Soul Gem - Create" ? kSkipAlways
+           : text == "Game - Award Experience"                    ? kSkipXpAward
                                                                    : kSkipNever;
     g_skip_kind[slot].store(skip, std::memory_order_relaxed);
     g_skip_keys[slot].store(key, std::memory_order_relaxed);
   }
   if (skip == kSkipNever) return false;
+  // At the cap the whole award is left out: the game would compare the figure's real XP with the next
+  // level of its capped one, and level it up on the screen.
+  if (skip == kSkipXpAward) return AtLevelCap();
+  if (REXCVAR_GET(archipelago_keep_local_rewards)) return false;
   if (skip == kSkipSave) {
     // Only the save right after a hat's or Soul Gem's "collected" 1, on this script thread.
     if (std::chrono::steady_clock::now() > g_hold_save_until) return false;

@@ -128,11 +128,13 @@ static int32_t Bind(uint32_t param, uint32_t stack, int32_t value) {
 
 // "Save - Get/Set Minion Save Val" reading (or with `set` writing) a figure's value `which`; what the
 // scripts get for `value`.
-static int32_t SaveVal(const std::string& which, int32_t value, bool set = false) {
+static int32_t SaveVal(const std::string& which, int32_t value, bool set = false, const char* from = "input minion data") {
   static const uint32_t macro = Macro("Save - Get/Set Minion Save Val");
   static const uint32_t info = Variable("save param info", macro), set_param = Variable("set", macro),
-                        val = Variable("val", macro);
+                        val = Variable("val", macro), tag = Variable("tag data", macro);
   EXPECT(g_events.macro_used(macro) == 0);
+  Put(tag + 0x30, Stack(Variable(from)));
+  g_events.parameter_bound(tag);
   Put(info + 0x30, Stack(Structure(which)));
   g_events.parameter_bound(info);
   Bind(set_param, Stack(0, set), set);
@@ -169,7 +171,13 @@ static int Figure(int slot, uint8_t* data) {
   return 1;
 }
 static void LockChanged() {}
-static int FigureXp(int, uint32_t*, uint32_t*) { return 0; }
+static uint32_t g_figure_xp = 0;  // the figure in slot 0's, 0 for none
+static int FigureXp(int slot, uint32_t* uid, uint32_t* xp) {
+  if (slot != 0 || !g_figure_xp) return 0;
+  *uid = 1;
+  *xp = g_figure_xp;
+  return 1;
+}
 
 static std::string ReadAll(const fs::path& p) {
   std::ifstream in(p, std::ios::binary);
@@ -309,14 +317,21 @@ int main(int argc, char** argv) {
   EXPECT(Collection("Hat Collectable", -1, 26, "item def") == -1);
   g_level = "Level_213_Tutotial";
 
-  // A hat box: a check, its pop-up left out and its "Equip hat?" (stage 1) passed over; opened again
-  // it sends nothing.
+  // A hat box: a check, its pop-up left out and its "Equip hat?" (stage 1) passed over with the answer
+  // "no" it got when the box loaded; opened again it sends nothing.
   const uint32_t hat_report = Macro("UI - Theatrical Report - Hat - Create"), stage = Variable("Show Player Stage");
   Collection("Hat Collectable", 1, 83);
   EXPECT(Checks().find("Time of the Giants: Hat 1") != std::string::npos);
   EXPECT(events.macro_used(hat_report) == 1);
-  EXPECT(Store(stage, 1) == 2);
+  // A box whose loading wasn't seen has no answer: it asks, and waits for one.
+  const uint32_t equip = Variable("Equip hat?");
   EXPECT(Store(stage, 1) == 1);
+  EXPECT(Store(equip, -1) == -1);
+  EXPECT(Store(equip, -1) == 0);
+  EXPECT(events.macro_used(hat_report) == 1);
+  EXPECT(Store(stage, 1) == 2);
+  EXPECT(Store(equip, 1) == 1);
+  EXPECT(Store(stage, 0) == 0);
   Collection("Hat Collectable", 1, 83);
   EXPECT(Checks().find("Time of the Giants: Hat 2") == std::string::npos);
 
@@ -393,6 +408,12 @@ int main(int argc, char** argv) {
   EXPECT(Checks().find("Ninjini: Upgrade 2") != std::string::npos);
   EXPECT(Checks().find("Ninjini: Upgrade 3") == std::string::npos);
 
+  // Without a level cap a figure's XP is its own, and awards run.
+  const uint32_t award_xp = Macro("Game - Award Experience");
+  g_figure_xp = 26000;
+  EXPECT(SaveVal("pp_Exp", 26000) == 26000);
+  EXPECT(events.macro_used(award_xp) == 0);
+
   // The portal menu's padlocks: two Progressive Upgrades, the Turban, no Soul Gem and no level cap.
   EXPECT(events.figure_stat_locked != nullptr);
   const auto Locked = [&](int kind, int number) { return events.figure_stat_locked(109, 0x1602, kind, number) != 0; };
@@ -411,7 +432,7 @@ int main(int argc, char** argv) {
   { std::ofstream(old_seed / "items.txt") << "0\t1\tTurban\tFriend\tSomewhere\t0\n"; }
   { std::ofstream(old_seed / "pickups.txt") << "Level_201\t15\tRumbletown: Hat 2\n"; }
   { std::ofstream(root / "user" / "Archipelago" / "session.txt")
-        << "folder\tseed_3\nconnected\t1\nplayer\tMe\nslot\t1\nslot_data.hat_cap\t1\n"; }
+        << "folder\tseed_3\nconnected\t1\nplayer\tMe\nslot\t1\nslot_data.hat_cap\t1\nslot_data.level_cap\t1\n"; }
   for (int i = 0; i < 40 && SaveVal("pp_Hat", 27) != 0; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(100));
   g_level = "Level_214_Tutotial_2";
   EXPECT(SaveVal("pp_Hat", 22) == 0);
@@ -421,6 +442,25 @@ int main(int argc, char** argv) {
   EXPECT(Collection("Hat Collectable", -1, 21, "item def") == 1);
   EXPECT(SaveVal("pp_Hat", 16) == 16);
   EXPECT(SaveVal("pp_Hat", 71) == 0);
+
+  // The level cap, 5: a figure above it reads as level 5's last XP, one below as it is. The award's own
+  // read and write keep the real XP, and at the cap no award runs.
+  EXPECT(SaveVal("pp_Exp", 26000) == 8999);
+  EXPECT(SaveVal("pp_Exp", 8999) == 8999);
+  EXPECT(SaveVal("pp_Exp", 1200) == 1200);
+  EXPECT(SaveVal("pp_Money", 26000) == 26000);
+  EXPECT(SaveVal("pp_Exp", 26000, false, "joined data") == 26000);
+  EXPECT(SaveVal("pp_Exp", 26010, true, "joined data") == 26010);
+  EXPECT(SaveVal("pp_Exp", 26000) == 8999);
+  EXPECT(events.macro_used(award_xp) == 1);
+  g_figure_xp = 8900;
+  EXPECT(events.macro_used(award_xp) == 0);
+  EXPECT(events.award_after(GIANTS_MOD_AWARD_XP, 500.0, 1.0) == 99.0);
+  EXPECT(events.macro_used(award_xp) == 1);
+  { std::ofstream(old_seed / "items.txt", std::ios::app) << "1\t2\tLevel Cap Increase\tFriend\tSomewhere\t1\n"; }
+  for (int i = 0; i < 40 && SaveVal("pp_Exp", 26000) != 18199; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(100));
+  EXPECT(SaveVal("pp_Exp", 26000) == 18199);
+  EXPECT(events.macro_used(award_xp) == 0);
 
   events.shutdown();
   // A game from before the padlocks: the mod loads and leaves the field it doesn't have alone.

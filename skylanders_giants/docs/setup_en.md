@@ -1,6 +1,6 @@
 # Skylanders Giants Setup Guide
 
-Version 0.0.17 has the Skylanders Giants Client and the game's side of the link. It is a test
+Version 0.0.18 has the Skylanders Giants Client and the game's side of the link. It is a test
 version: what the game reports as checks is still being confirmed in play (see "What counts" below).
 
 ## Requirements
@@ -46,6 +46,7 @@ in the client shows where it is.
 
 Confirmed in play: finishing a chapter, its Soul Gem, Legendary Treasure, Story Scroll, Winged
 Sapphire and hats, and achievements (Achievementsanity). Chests, Luck-O-Tron wheels (one per
-story chapter) and the hats sold in shops are recorded but not yet confirmed. The level cap is in the game but not yet confirmed in play. Skystones,
+story chapter) and the hats sold in shops are recorded but not yet confirmed. The level cap is in the game but not yet confirmed in play: a figure above it plays at the cap and
+keeps its own XP. Skystones,
 Heroic Challenges, Brock's Arena and upgrades aren't reported by the game, so they aren't options. Elemental gates and Feats of Strength are always in logic.
 
