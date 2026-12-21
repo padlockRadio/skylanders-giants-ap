@@ -76,17 +76,23 @@ def install(game_folder: Path, dll: bytes | None) -> Result:
     try:
         target.parent.mkdir(parents=True, exist_ok=True)
         temp.write_bytes(dll)
+    except OSError:
+        # No rights to write in the game folder (or a full disk): not the game holding the DLL.
+        _remove(temp)
+        return Result.FAILED
+    try:
         os.replace(temp, target)  # a running game holds the old one: PermissionError on Windows
         return Result.INSTALLED
     except PermissionError:
-        try:
-            temp.unlink()
-        except OSError:
-            pass
+        _remove(temp)
         return Result.IN_USE
     except OSError:
-        try:
-            temp.unlink()
-        except OSError:
-            pass
+        _remove(temp)
         return Result.FAILED
+
+
+def _remove(path: Path) -> None:
+    try:
+        path.unlink()
+    except OSError:
+        pass

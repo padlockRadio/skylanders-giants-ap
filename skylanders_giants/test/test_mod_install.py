@@ -1,6 +1,7 @@
 """The client's copy of archipelago.dll into GiantsRecomp's mods folder (mod_install.py)."""
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 from .. import mod_install
@@ -33,3 +34,14 @@ class TestModInstall(unittest.TestCase):
         self.assertIs(mod_install.install(Path(self.dir.name), b"one"), Result.NO_GAME)
         self.assertIs(mod_install.install(self.game, None), Result.NO_DLL)
         self.assertFalse(self.target.exists())
+
+    def test_unwritable_folder_is_a_failure_not_in_use(self) -> None:
+        with mock.patch.object(Path, "write_bytes", side_effect=PermissionError):
+            self.assertIs(mod_install.install(self.game, b"one"), Result.FAILED)
+
+    def test_held_dll_is_in_use(self) -> None:
+        mod_install.install(self.game, b"one")
+        with mock.patch.object(mod_install.os, "replace", side_effect=PermissionError):
+            self.assertIs(mod_install.install(self.game, b"two"), Result.IN_USE)
+        self.assertEqual(self.target.read_bytes(), b"one")
+        self.assertFalse((self.game / "mods" / (mod_install.DLL_NAME + ".new")).exists())
