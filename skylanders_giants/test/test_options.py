@@ -90,21 +90,51 @@ class TestHats(unittest.TestCase):
     def test_checks_added_only_as_needed(self) -> None:
         def count(options: dict, label: str) -> int:
             return sum(label in loc.name for loc in generate([options], 1).get_locations(1))
-        self.assertEqual([count({}, ": Chest "), count({}, "Achievement: ")], [68, 20])
+        self.assertEqual([count({}, ": Chest "), count({}, "Achievement: ")], [68, 19])
         giants = {"figure_pool": 1}
-        self.assertEqual([count(giants, ": Chest "), count(giants, "Achievement: ")], [43, 0])
+        self.assertEqual([count(giants, ": Chest "), count(giants, "Achievement: ")], [42, 0])
 
     def test_shop_hats_need_their_shop(self) -> None:
         from BaseClasses import CollectionState
+        from ..data.levels import SHOP_HATS
         multiworld = generate([{}], 1)
         world = multiworld.worlds[1]
         state = CollectionState(multiworld)
-        names = ("Junkyard Isles: Auric's Shop: Cowboy Hat", "Dread-Yacht: Hatterson's Shop: Straw Hat")
-        for name in names:
-            self.assertFalse(multiworld.get_location(name, 1).can_reach(state), name)
-        state.collect(world.create_item("Progressive Chapter Unlock"), prevent_sweep=True)
-        for name in names:
+        # Chapters 1 and 2 are open from the start, and with them the Dread-Yacht.
+        for name in ("Junkyard Isles: Auric's Shop: Cowboy Hat", "Dread-Yacht: Hatterson's Shop: Straw Hat"):
             self.assertTrue(multiworld.get_location(name, 1).can_reach(state), name)
+        for item in multiworld.itempool:
+            if item.name != "Progressive Chapter Unlock":
+                state.collect(item, prevent_sweep=True)
+        name = "Rumbletown: Auric's Shop: " + SHOP_HATS["Rumbletown"][0][0]
+        self.assertFalse(multiworld.get_location(name, 1).can_reach(state), name)
+        state.collect(world.create_item("Progressive Chapter Unlock"), prevent_sweep=True)
+        self.assertTrue(multiworld.get_location(name, 1).can_reach(state), name)
+
+    def test_chapters_open_in_order(self) -> None:
+        """Chapters 1 and 2 need no unlock, Chapter k needs k - 2; no unlock is left over, and the mod is
+        told the same number."""
+        from BaseClasses import CollectionState
+        from ..data.levels import STORY
+        for cap in (0, 1):
+            with self.subTest(level_cap=cap):
+                multiworld = generate([{"level_cap": cap}], 1)
+                world = multiworld.worlds[1]
+                unlocks = [i for i in multiworld.itempool if i.name == "Progressive Chapter Unlock"]
+                self.assertEqual(len(unlocks), len(STORY) - 2)
+                self.assertEqual(world.fill_slot_data()["chapter_unlocks"], 2)
+                start = CollectionState(multiworld)
+                self.assertTrue(start.can_reach_region("Junkyard Isles", 1))
+                self.assertFalse(start.can_reach_region("Rumbletown", 1))
+                state = CollectionState(multiworld)
+                for item in multiworld.itempool:
+                    if item.name != "Progressive Chapter Unlock":
+                        state.collect(item, prevent_sweep=True)
+                for count in range(len(unlocks) + 1):
+                    opened = [c.number for c in STORY if state.can_reach_region(c.name, 1)]
+                    self.assertEqual(opened, list(range(1, count + 3)))
+                    if count < len(unlocks):
+                        state.collect(unlocks[count], prevent_sweep=True)
 
 
 class TestNotInGameYet(unittest.TestCase):

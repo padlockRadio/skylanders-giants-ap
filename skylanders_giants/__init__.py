@@ -18,7 +18,7 @@ from worlds.AutoWorld import WebWorld, World
 from worlds.LauncherComponents import Component, Type, components, launch as launch_component
 
 from .data.achievements import ACHIEVEMENTS, Achievement, achievement_location
-from .data.levels import ARENAS, PACKS, HAT_IDS, PICKUP_NEEDS, SHOP_HATS, STORY, Chapter
+from .data.levels import ARENAS, FREE_CHAPTERS, PACKS, HAT_IDS, PICKUP_NEEDS, SHOP_HATS, STORY, Chapter
 from .items import (
     BOOST_ITEM, FIGURES, FIGURES_BY_NAME, PAINT_ONLY_BASE, FILLER, GAME, GLOBAL_UPGRADE, ITEM_GROUPS, ITEM_NAME_TO_ID,
     LEVEL_CAP_ITEM, LEVEL_CAP_ITEMS, LEVEL_CAP_START, LEVEL_CAP_STEP, MAX_TIERS, PROGRESSIVE_CHAPTER, SHOP_HAT_ITEMS, Figure, SkylandersGiantsItem,
@@ -144,8 +144,8 @@ class SkylandersGiantsWorld(World):
         rule: Rule = True_()
         if c.pack:
             rule = rule & Has(c.pack)
-        elif c.number > 1:
-            rule = rule & Has(PROGRESSIVE_CHAPTER, c.number - 1)
+        elif c.number > FREE_CHAPTERS:
+            rule = rule & Has(PROGRESSIVE_CHAPTER, c.number - FREE_CHAPTERS)
         if self.options.level_cap and c.number:
             cap = min(15, LEVEL_CAP_START + LEVEL_CAP_STEP * ((c.number - 1) // 3))
             needed = (cap - LEVEL_CAP_START) // LEVEL_CAP_STEP
@@ -396,8 +396,8 @@ class SkylandersGiantsWorld(World):
     def create_items(self) -> None:
         for f in self.starting_figures + self.unlocked_variants:
             self.multiworld.push_precollected(self.create_item(f.name))
-        # The second chapter's unlock in the first sphere: the first is a single chapter, and fill
-        # could run out of room before anything opened (about 1 seed in 20).
+        # The first unlock (Chapter 3's) in the first sphere: only two chapters are open from the start,
+        # and fill could run out of room before anything else opened.
         self.multiworld.local_early_items[self.player][PROGRESSIVE_CHAPTER] = 1
 
         pool = self._required_items()
@@ -423,7 +423,7 @@ class SkylandersGiantsWorld(World):
         of the pool is filler."""
         o = self.options
         required = [f.name for f in self.pool_figures if f not in self.starting_figures + self.unlocked_variants]
-        required += [PROGRESSIVE_CHAPTER] * (len(STORY) - 1)
+        required += [PROGRESSIVE_CHAPTER] * (len(STORY) - FREE_CHAPTERS)
         if o.level_cap:
             required += [LEVEL_CAP_ITEM] * LEVEL_CAP_ITEMS
         if o.upgradesanity:
@@ -462,7 +462,9 @@ class SkylandersGiantsWorld(World):
             "starting_figures": [f.name for f in self.starting_figures],
             "shop_hats": 1,  # 0.0.15: hats bought are checks and items of their own; older seeds have none
             "hats_without_item": self.hats_without_item,
-            "chapter_unlocks": 1,  # always on since 0.0.12 (progressive), kept for older clients
+            # The mod's chapter lock: Chapter k needs k - this many unlocks. 1 in seeds before 0.0.21, whose
+            # logic had Chapter 2 locked too.
+            "chapter_unlocks": FREE_CHAPTERS,
             # Paint-only variants are no items: the game counts each as its base figure.
             "paint_only_base": PAINT_ONLY_BASE,
             "pool_figures": [f.name for f in self.pool_figures],

@@ -522,7 +522,7 @@ int main(int argc, char** argv) {
   { std::ofstream(old_seed / "items.txt") << "0\t1\tTurban\tFriend\tSomewhere\t0\n"; }
   { std::ofstream(old_seed / "pickups.txt") << "Level_201\t15\tRumbletown: Hat 2\n"; }
   { std::ofstream(root / "user" / "Archipelago" / "session.txt")
-        << "folder\tseed_3\nconnected\t1\nplayer\tMe\nslot\t1\nslot_data.hat_cap\t1\nslot_data.level_cap\t1\n"; }
+        << "folder\tseed_3\nconnected\t1\nplayer\tMe\nslot\t1\nslot_data.hat_cap\t1\nslot_data.level_cap\t1\nslot_data.chapter_unlocks\t2\n"; }
   for (int i = 0; i < 40 && SaveVal("pp_Hat", 27) != 0; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(100));
   g_level = "Level_214_Tutotial_2";
   EXPECT(SaveVal("pp_Hat", 22) == 0);
@@ -551,6 +551,29 @@ int main(int argc, char** argv) {
   for (int i = 0; i < 40 && SaveVal("pp_Exp", 26000) != 18199; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(100));
   EXPECT(SaveVal("pp_Exp", 26000) == 18199);
   EXPECT(events.macro_used(award_xp) == 0);
+
+  // The chapter lock of a seed from 0.0.21 on, with Chapter 2 open in its logic: the first unlock opens
+  // Chapter 3, the second Chapter 4 (seed_2 above is an older one, a chapter later each).
+  g_level = "Level_Hub_2_Stage_1";
+  EXPECT(Store(completed, 1) == 1);
+  EXPECT(Answer("Flynn_YES/NO_string", 1) == 1);
+  EXPECT(Store(completed, 2) == 2);
+  EXPECT(Answer("Flynn_YES/NO_string", 1) == 0);
+  EXPECT(g_banners.back() == "Rumbletown is locked: needs a Progressive Chapter Unlock");
+  EXPECT(Store(completed, 3) == 3);
+  EXPECT(Answer("Flynn_YES/NO_string", 1) == 0);
+  EXPECT(g_banners.back() == "Cutthroat Carnival is locked: needs 2 more Progressive Chapter Unlocks");
+  { std::ofstream(old_seed / "items.txt", std::ios::app) << "2\t3\tProgressive Chapter Unlock\tFriend\tSomewhere\t1\n"; }
+  EXPECT(Store(completed, 2) == 2);
+  open = false;
+  for (int i = 0; i < 40 && !open; ++i) {
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    open = Answer("Flynn_YES/NO_string", 1) == 1;
+  }
+  EXPECT(open);
+  EXPECT(Store(completed, 3) == 3);
+  EXPECT(Answer("Flynn_YES/NO_string", 1) == 0);
+  EXPECT(g_banners.back() == "Cutthroat Carnival is locked: needs a Progressive Chapter Unlock");
 
   events.shutdown();
   // A game from before the padlocks: the mod loads and leaves the field it doesn't have alone.

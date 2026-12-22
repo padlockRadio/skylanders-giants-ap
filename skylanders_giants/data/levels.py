@@ -48,6 +48,10 @@ STORY = (
     Chapter(16, "Bringing Order to Chaos!", "Level_211_Final_Level", 2, 4, 1, 1, 1, "Flashwing", 2, ("Earth", "Magic")),
 )
 
+# Chapters open from the start: the end of Chapter 1 goes straight into Chapter 2, so the mod has nothing
+# to lock there. Chapter k after them needs k - FREE_CHAPTERS Progressive Chapter Unlocks (0.0.21).
+FREE_CHAPTERS = 2
+
 # Spyro's Adventure adventure packs, playable in Giants with their figure.
 PACKS = (
     Chapter(0, "Empire of Ice", "Level_003_Catapult", 2, 4, 1, 1, 0, None, 0, ("Undead",), "Empire of Ice"),

@@ -71,12 +71,19 @@ int CountOf(uint32_t raw) {
   return f >= 0.0f && f <= 64.0f ? int(std::lround(f)) : -1;
 }
 
+// How many unlocks `c` needs: its number less slot_data's chapter_unlocks, the chapters the seed's logic
+// has open from the start (2; 1 in seeds from before 0.0.21). -1: this slot has no chapter locks.
+int UnlocksNeeded(const Chapter& c) {
+  const std::string open = SlotData("chapter_unlocks");
+  return open == "2" ? c.number - 2 : open == "1" ? c.number - 1 : -1;
+}
+
 // The story chapter after `finished` of them when it is locked, else null.
 const Chapter* LockedChapter(int finished) {
-  if (SlotData("chapter_unlocks") != "1" || finished < 2) return nullptr;
+  if (finished < 2) return nullptr;  // Chapter 2 follows Chapter 1 without Flynn
   for (const Chapter& c : kChapters) {
     if (c.number != finished + 1) continue;
-    if (ItemCount(kUnlock) >= c.number - 1) return nullptr;
+    if (ItemCount(kUnlock) >= UnlocksNeeded(c)) return nullptr;
     if (HasItem(std::string("Chapter Unlock: ") + c.name)) return nullptr;  // a slot from before 0.0.12
     return &c;
   }
@@ -84,7 +91,7 @@ const Chapter* LockedChapter(int finished) {
 }
 
 void Tell(const Chapter& c) {
-  const int need = c.number - 1 - ItemCount(kUnlock);
+  const int need = UnlocksNeeded(c) - ItemCount(kUnlock);
   REXLOG_INFO("Archipelago: Chapter {} ({}) is locked: {} more {} needed; Flynn stays", c.number, c.name, need, kUnlock);
   const GiantsModHost* host = Host();
   if (!host || !host->show_banner) return;

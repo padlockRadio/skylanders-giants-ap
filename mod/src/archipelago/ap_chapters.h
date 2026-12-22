@@ -1,4 +1,5 @@
-// Chapter locks: Chapter k (k > 2) opens with k - 1 Progressive Chapter Unlocks. Flynn, on the
+// Chapter locks: Chapter k (k > 2) opens with k - 2 Progressive Chapter Unlocks (k - 1 in seeds from
+// before APWorld 0.0.21; slot_data's chapter_unlocks is the number taken off). Flynn, on the
 // Dread-Yacht, is the only way to a chapter not played yet (the Level Select lists finished ones);
 // when his next chapter is locked, a "yes" to "Ready to go?" reaches the scripts as a "no".
 //

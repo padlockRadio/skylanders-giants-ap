@@ -4,10 +4,11 @@
 
 Every figure is locked until you receive it: Skylanders, Giants, magic items, adventure packs and
 sidekicks. You start with one Giant and two Skylanders. A figure placed on the portal (real or the
-portal menu) before it's received isn't passed to the game. Chapters 2-16 open with Progressive
-Chapter Unlock items, one per chapter in story order: when you say yes to Flynn on the Dread-Yacht and
-the next chapter is still locked, he stays, and a message names the chapter. Chapter 2 is the
-exception: the game goes straight into it at the end of Chapter 1, received or not.
+portal menu) before it's received isn't passed to the game. Chapters 1 and 2 are open from the start.
+Chapters 3-16 open with Progressive Chapter Unlock items, one per chapter in story order, so the first
+opens Chapter 3: when you say yes to Flynn on the Dread-Yacht and the next chapter is still locked, he
+stays, and a message names the chapter. In seeds made before 0.0.21 Chapter 3 needs two unlocks, and
+each later chapter one more.
 
 With Variants as Items, S1 and S2 variants (LightCore, Legendary, alternate models such as Granite
 Crusher) are figures of their own to unlock. Variants with no in-game differences (metallic, flocked,
