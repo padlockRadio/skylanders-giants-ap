@@ -17,6 +17,7 @@
 #include "host.h"
 
 #include "archipelago/ap_bridge.h"
+#include "archipelago/ap_challenges.h"
 #include "archipelago/ap_chapters.h"
 #include "archipelago/ap_collection.h"
 #include "archipelago/ap_deathlink.h"
@@ -133,6 +134,7 @@ void OnScriptValueStored(uint32_t cell, uint32_t type, uint32_t target, uint32_t
     CollectionValueStored(base, cell, type, target, target_type);
     UpgradeValueStored(base, cell, type, target);
     ChapterValueStored(base, cell, target);
+    ChallengeValueStored(base, cell, type, target, target_type);
   }
 }
 
@@ -141,6 +143,7 @@ int OnMacroUsed(uint32_t def) {
   if (!base) return 0;
   TraceMacroUse(base, def);  // archipelago_script_trace only
   DeathMacroUsed(base, def);  // Death Link Send
+  ChallengeMacroUsed(base, def);  // Heroic Challenges and Skystones
   return SkipMacro(base, def) ? 1 : 0;
 }
 
@@ -157,6 +160,7 @@ void OnParameterValue(uint32_t param, uint32_t value) {
   if (!base) return;
   TraceParameterValue(base, param, value);
   CollectionParameterValue(base, param, value);
+  ChallengeParameterValue(base, param, value);
 }
 
 void OnLevelFinished(const char* level) { LevelFinished(level ? level : ""); }

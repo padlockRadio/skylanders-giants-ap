@@ -23,7 +23,7 @@ class Chapter:
     story_scrolls: int
     winged_sapphires: int
     soul_gem: str | None  # the Skylander whose Soul Gem lies here
-    skystones: int
+    skystones: int  # opponents counted before 0.0.24: the place of their ids (SKYSTONES has them all)
     zones: tuple[str, ...] = field(default=())
     pack: str | None = None  # the adventure pack figure that opens it
 
@@ -77,8 +77,105 @@ def late_hats(c: Chapter) -> range:
     return range(HATS_BEFORE_0_0_9[c.level] + 1, c.hats + 1)
 
 
-HUB_SKYSTONES = 4  # Skystones players on the Dread-Yacht
-HEROIC_CHALLENGES = 45  # Challenge_Level_* on the disc
+
+@dataclass(frozen=True)
+class Opponent:
+    """A Skystones opponent: its name in the game, and what the mod tells it by when it is beaten
+    ("Card Game - Define Card Game" and "- Define Board Space" in the level's level.bld, read 2026-12-22):
+    the chances in percent of its random reward (common, uncommon, rare), its chances of playing the best
+    and the second best move, and whether its board starts with a square taken (only Chapter 4's are looked up,
+    where nothing else tells Chance from Bandit)."""
+    name: str
+    loot: tuple[int, int, int]
+    moves: tuple[int, int] = (70, 70)
+    block: bool = False
+
+
+# Every Skystones opponent, by chapter (or HUB_SKYSTONES), each in the order met. A chapter's order is that
+# of its locations' ids: only add at the end. None can be missed: a level can always be played again.
+# No opponent plays before the player has stones, which the first win, against Fangs in Chapter 4, gives.
+HUB_SKYSTONES = "Dread-Yacht"
+SKYSTONES: dict[str, tuple[Opponent, ...]] = {
+    "Junkyard Isles": (Opponent("Bert", (40, 40, 20)),),
+    "Rumbletown": (Opponent("Quigley", (0, 50, 50), (90, 100)), Opponent("Spooooky", (50, 50, 0))),
+    "Cutthroat Carnival": (Opponent("Fangs", (100, 0, 0), (1, 100)), Opponent("Chance", (100, 0, 0), (25, 50)),
+                           Opponent("Bandit", (100, 0, 0), (25, 50), True), Opponent("Dreadbeard", (0, 100, 0), (50, 75), True)),
+    "Glacier Gully": (Opponent("Smoltergeist", (80, 20, 0), (60, 70)),),
+    "Secret Vault of Secrets": (Opponent("Weapon Master", (70, 20, 10)),),
+    "Wilikin Village": (Opponent("Rutherford", (70, 30, 0), (50, 70)), Opponent("Catherine", (20, 40, 40), (80, 100))),
+    "Troll Home Security": (Opponent("Gurglefin", (50, 30, 20), (90, 90)), Opponent("Fangs", (60, 30, 10))),
+    "Kaos' Castle": (Opponent("Kensington", (50, 50, 0)), Opponent("Butterworth", (60, 30, 10)),
+                     Opponent("Conlan", (40, 40, 20))),
+    "Drill-X's Big Rig": (Opponent("Criggler", (30, 50, 20)),),
+    "Molekin Mountain": (Opponent("Quick Draw", (0, 70, 30)),),
+    "The Oracle": (Opponent("Clam-Tron 4000", (0, 80, 20)),),
+    "The Autogyro Adventure": (Opponent("Weapon Master", (0, 60, 40), (90, 99)),),
+    "Lost City of Arkus": (Opponent("Freebot", (0, 60, 40)),),
+    "Bringing Order to Chaos!": (Opponent("Freebot 001", (0, 30, 70), (70, 100)),
+                                 Opponent("Freebot 002", (0, 30, 70), (80, 100))),
+    # On the Dread-Yacht from the end of Chapter 4 on.
+    HUB_SKYSTONES: (Opponent("Dreadbeard", (70, 30, 0)),),
+}
+
+
+@dataclass(frozen=True)
+class HeroicChallenge:
+    number: int  # its level, Challenge_Level_<number>
+    title: str
+    # What opens it (UI_HeroicChallengeSelect.bld): this character's Giants release put on the portal once,
+    # then anyone can play it; or Auric selling it in this chapter or on the Dread-Yacht; or nothing.
+    character: str | None = None
+    shop: str | None = None
+
+
+# The 45 Heroic Challenges, played from Cali on the Dread-Yacht. In the order of their locations' ids.
+HEROIC_CHALLENGES = (
+    HeroicChallenge(0, "Chompy Chomp-Down", shop="Aerial Attack!"),
+    HeroicChallenge(1, "This Bomb's For You", shop="Troll Home Security"),
+    HeroicChallenge(2, "Jump For It!", "Wrecking Ball"),
+    HeroicChallenge(3, "Where Art Thou, Paintings?", "Spyro"),
+    HeroicChallenge(4, "Lair of the Giant Spiders", "Prism Break"),
+    HeroicChallenge(5, "Fight, Teleport, Fight!", "Lightning Rod"),
+    HeroicChallenge(6, "The Three Teleporters", "Hex"),
+    HeroicChallenge(8, "Mining for Charms", "Bash"),
+    HeroicChallenge(9, "Dungeoness Creeps", "Chop Chop"),
+    HeroicChallenge(10, "Mining is the Key", "Ignitor"),
+    HeroicChallenge(11, "Mission Achomplished", "Stump Smash"),
+    HeroicChallenge(13, "Time's A-Wastin'", "Sonic Boom"),
+    HeroicChallenge(14, "Save the Purple Chompies!", "Drobot"),
+    HeroicChallenge(15, "Spawner Cave", "Terrafin"),
+    HeroicChallenge(16, "Arachnid Antechamber"),
+    HeroicChallenge(17, "Hobson's Choice", "Trigger Happy"),
+    HeroicChallenge(18, "Isle of the Automatons", "Eruptor"),
+    HeroicChallenge(19, "You Break It, You Buy It!", "Double Trouble"),
+    HeroicChallenge(20, "Minefield Mishap", "Stealth Elf"),
+    HeroicChallenge(21, "Lobs O' Fun", "Whirlwind"),
+    HeroicChallenge(23, "Charm Hunt", shop="Cutthroat Carnival"),
+    HeroicChallenge(24, "Flip the Script", shop="Dread-Yacht"),
+    HeroicChallenge(26, "Bombs to the Walls", "Flameslinger"),
+    HeroicChallenge(28, "Jailbreak!", "Gill Grunt"),
+    HeroicChallenge(29, "Environmentally Unfriendly", "Drill Sergeant"),
+    HeroicChallenge(30, "Chemical Cleanup", "Slam Bam"),
+    HeroicChallenge(31, "Break the Cats", "Zap"),
+    HeroicChallenge(32, "Flame Pirates on Ice", "Flashwing"),
+    HeroicChallenge(33, "Skylands Salute", "Sprocket"),
+    HeroicChallenge(34, "S.A.B.R.I.N.A.", "Tree Rex"),
+    HeroicChallenge(35, "The Sky is Falling", "Pop Fizz"),
+    HeroicChallenge(36, "Nort's Winter Classic", "Jet-Vac"),
+    HeroicChallenge(37, "Break the Fakes!", "Eye-Brawl"),
+    HeroicChallenge(38, "Baking with Batterson", "Shroomboom"),
+    HeroicChallenge(39, "Blobbers' Folly", "Bouncer"),
+    HeroicChallenge(46, "Delivery Day", "Fright Rider"),
+    HeroicChallenge(47, "Give a Hoot", "Crusher"),
+    HeroicChallenge(48, "Zombie Dance Party", "Cynder"),
+    HeroicChallenge(49, "Shepherd's Pie", "Zook"),
+    HeroicChallenge(50, "Watermelon's Eleven", "Hot Head"),
+    HeroicChallenge(51, "A Real Goat Getter", "Hot Dog"),
+    HeroicChallenge(52, "Woolly Bullies", "Ninjini"),
+    HeroicChallenge(53, "The Great Pancake Slalom", "Chill"),
+    HeroicChallenge(54, "Shoot First, Shoot Later", "Swarm"),
+    HeroicChallenge(55, "The King's Breech", "Thumpback"),
+)
 ARENAS = (("Arena 1", 7), ("Arena 2", 7), ("Arena 3", 7))  # Arena_Challenge_200/201/215_000-006
 ELEMENTS = ("Air", "Earth", "Fire", "Water", "Magic", "Tech", "Life", "Undead")
 

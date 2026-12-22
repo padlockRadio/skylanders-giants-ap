@@ -156,9 +156,10 @@ class Chestsanity(Toggle):
 
 
 class Heroicsanity(Toggle):
-    """Every Heroic Challenge is a check."""
+    """Winning a Heroic Challenge for the first time in this game is a check: 45 of them, each once, whoever
+    wins it. What a Skylander won before doesn't count, and one that already has the reward can still win the
+    check. Most challenges open once their character's Giants figure was on the portal; Auric sells four."""
     display_name = "Heroicsanity"
-    visibility = NOT_IN_GAME_YET
 
 
 class Arenasanity(Toggle):
@@ -168,9 +169,9 @@ class Arenasanity(Toggle):
 
 
 class Stonesanity(Toggle):
-    """Beating every Skystones player is a check."""
+    """Beating a Skystones opponent for the first time is a check: 24 of them, 23 in the chapters and Dreadbeard
+    on the Dread-Yacht. They only play once you won your first stones in Chapter 4."""
     display_name = "Stonesanity"
-    visibility = NOT_IN_GAME_YET
 
 
 class Achievementsanity(Toggle):
@@ -251,10 +252,9 @@ class SkylandersGiantsOptions(PerGameCommonOptions):
 option_groups = [
     OptionGroup("Figures", [FigurePool, Variants, StartingGiant, StartingSkylander1, StartingSkylander2]),
     OptionGroup("Progression", [LevelCap, HatCap, GoldXpBoosts, TeamSize]),
-    OptionGroup("Sanities", [Chestsanity, Achievementsanity, Upgradesanity, UpgradeProgression, UpgradeCap]),
+    OptionGroup("Sanities", [Chestsanity, Heroicsanity, Stonesanity, Achievementsanity, Upgradesanity, UpgradeProgression, UpgradeCap]),
     OptionGroup("Death Link", [DeathLinkSend]),
 ]
 
 # The option names of NOT_IN_GAME_YET, and the value generation sets them to.
-NOT_IN_GAME_OFF = {"heroicsanity": 0, "arenasanity": 0, "stonesanity": 0,
-                   "sandboxed_figures": 0, "death_link_receive": 0}
+NOT_IN_GAME_OFF = {"arenasanity": 0, "sandboxed_figures": 0, "death_link_receive": 0}

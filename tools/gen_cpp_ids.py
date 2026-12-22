@@ -20,7 +20,7 @@ def main():
     pkg.__path__ = [str(core / "worlds")]
     sys.modules["worlds"] = pkg
     from worlds.skylanders_giants import items, locations  # noqa: E402
-    from worlds.skylanders_giants.data.levels import HAT_IDS, SHOP_HATS, STORY, PACKS  # noqa: E402
+    from worlds.skylanders_giants.data.levels import HAT_IDS, HEROIC_CHALLENGES, HUB_SKYSTONES, PACKS, SHOP_HATS, SKYSTONES, STORY  # noqa: E402
     from worlds.skylanders_giants.data.achievements import ACHIEVEMENTS  # noqa: E402
     import json
     version = json.loads((Path(locations.__file__).parent / "archipelago.json").read_text())["world_version"]
@@ -70,6 +70,22 @@ def main():
         lines += [f"    {{{hat_id}, {cstr(items.hat_item(chapter, k))}, \"\"}}," for k, hat_id in enumerate(ids, 1)]
     for shop, hats in SHOP_HATS.items():
         lines += [f"    {{{fig - 1}, {cstr(hat)}, {cstr(locations.shop_hat_location(shop, hat))}}}," for hat, fig in hats]
+    lines += ["};", "", "struct Challenge {", "  const char* level;  // the level file", "  const char* location;", "};", "",
+              "// The Heroic Challenges (levels.py HEROIC_CHALLENGES).",
+              "inline constexpr Challenge kChallenges[] = {"]
+    lines += [f"    {{\"Challenge_Level_{c.number:03}\", {cstr(name)}}},"
+              for c, name in zip(HEROIC_CHALLENGES, locations.HEROIC_LOCATIONS, strict=True)]
+    lines += ["};", "", "struct Opponent {", "  const char* level;  // how the level file's name starts",
+              "  const char* location;", "  int32_t common, uncommon, rare;  // the chances of its random reward",
+              "  int32_t best, second;  // its chances of playing the best and the second best move",
+              "  bool block;  // a square of its board is taken at the start", "};", "",
+              "// The Skystones opponents, each level's in the order met (levels.py SKYSTONES).",
+              "inline constexpr Opponent kOpponents[] = {"]
+    level_of = {c.name: c.level for c in STORY} | {HUB_SKYSTONES: "Level_Hub_2_Stage_"}
+    for where, opponents in SKYSTONES.items():
+        for o, name in zip(opponents, locations.skystones_locations(where), strict=True):
+            numbers = ", ".join(str(n) for n in (*o.loot, *o.moves))
+            lines.append(f"    {{{cstr(level_of[where])}, {cstr(name)}, {numbers}, {'true' if o.block else 'false'}}},")
     lines += ["};", "", "}  // namespace giantsrecomp::ap", ""]
     out.write_text("\n".join(lines), encoding="utf-8")
     print(out, len(locations.LOCATION_NAME_TO_ID), "locations", len(items.ITEM_NAME_TO_ID), "items")

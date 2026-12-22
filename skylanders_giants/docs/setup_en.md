@@ -1,6 +1,6 @@
 # Skylanders Giants Setup Guide
 
-Version 0.0.23 has the Skylanders Giants Client and the game's side of the link. It is a test
+Version 0.0.24 has the Skylanders Giants Client and the game's side of the link. It is a test
 version: what the game reports as checks is still being confirmed in play (see "What counts" below).
 
 ## Requirements
@@ -51,9 +51,9 @@ Sapphire, Luck-O-Tron wheel, treasure chests and hat boxes, and achievements. Ac
 are also checks without Achievementsanity and Chestsanity when the seed needs the room.
 
 In the game but not yet confirmed in play: the hats sold in shops, the chapter lock, collectibles staying
-away on a replay, and Persephone's shop, locked in every seed (an upgrade whose item hasn't arrived has a
-padlock). A figure above the level cap plays at the cap and keeps its own XP.
+away on a replay, Heroic Challenges and Skystones opponents, and Persephone's shop, locked in every seed
+(an upgrade whose item hasn't arrived has a padlock). A figure above the level cap plays at the cap and keeps its own XP.
 
-Skystones, Heroic Challenges and Brock's Arena aren't reported by the game, so they aren't options.
+Brock's Arena isn't reported by the game, so it isn't an option.
 Elemental gates and Feats of Strength are always in logic.
 

@@ -61,6 +61,11 @@ constexpr std::string_view kPrefixes[] = {
     "System - Achievements",
     "Store Purchase",
     "Card Game - Rewards",
+    // A Heroic Challenge won, a Skystones match and its win (ap_challenges.cpp).
+    "Game - Replay Success",
+    "Card Game - Start Card Game",
+    "Card Game - Add Board Object",
+    "Determine Loot",
     "Card Game - Unique Reward",
     "Portal - Display Location Piece Unlock",
     "Portal - Set/Clear Heroic Challenge Keep Tag",

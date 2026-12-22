@@ -2,6 +2,7 @@
 // and checks what the mod wrote (checks.txt), what it asked of the portal and the banners it showed.
 // Runs on any machine: `ctest --test-dir mod/build`.
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdio>
 #include <cstdlib>
@@ -731,6 +732,97 @@ int main(int argc, char** argv) {
   EXPECT(Store(Variable("upgrade 8 purchased"), 1) == 1);
   EXPECT(ReadAll(gems / "checks.txt").find("Spyro: Soul Gem Upgrade") != std::string::npos);
   g_spyro = false;
+
+  // Heroic Challenges and Skystones: a check for each first win, from the win itself.
+  const auto Sent = [&](const std::string& name) {
+    const std::string checks = ReadAll(gems / "checks.txt");
+    int n = 0;
+    for (size_t at = checks.find(name + "\n"); at != std::string::npos; at = checks.find(name + "\n", at + 1)) ++n;
+    return n;
+  };
+  const auto Count = [&] {
+    const std::string checks = ReadAll(gems / "checks.txt");
+    return std::count(checks.begin(), checks.end(), '\n');
+  };
+  auto before = Count();
+  g_level = "Challenge_Level_016";
+  events.macro_used(Macro("Portal - Set/Clear Heroic Challenge Keep Tag"));  // started, then lost or left
+  g_level = "Level_Hub_2_Stage_1";
+  events.macro_used(Macro("Game - Replay Success"));  // no challenge's level
+  EXPECT(Count() == before);
+  g_level = "Challenge_Level_016";
+  EXPECT(events.macro_used(Macro("Game - Replay Success")) == 0);  // the game's own reward still runs
+  EXPECT(Sent("Heroic Challenge: Arachnid Antechamber") == 1);
+  events.macro_used(Macro("Game - Replay Success"));
+  EXPECT(Count() == before + 1);
+  g_level = "Challenge_Level_055";
+  events.macro_used(Macro("Game - Replay Success"));
+  EXPECT(Sent("Heroic Challenge: The King's Breech") == 1);
+
+  // Skystones as CardPirate_Template.ai runs them.
+  const uint32_t intro = Macro("Card Game - Intro Status"), object = Macro("Card Game - Add Board Object"),
+                 play = Macro("Card Game - Start Card Game"), loot = Macro("Determine Loot");
+  const uint32_t size = Variable("Board Size", play), best = Variable("% for best move", play),
+                 second = Variable("% for second best move", play);
+  const uint32_t rare = Variable("Rare Drop Chance", loot), uncommon = Variable("Uncommon Drop Chance", loot),
+                 common = Variable("Common Drop Chance", loot);
+  const auto Talk = [&] {
+    for (int frame = 0; frame < 3; ++frame) events.macro_used(intro);
+  };
+  const auto Play = [&](int b, int s, int objects = 0) {
+    Talk();
+    for (int i = 0; i < objects; ++i) events.macro_used(object);
+    events.macro_used(play);
+    Bind(size, Stack(Variable("size")), 3);
+    Bind(best, Stack(Variable("best")), b);
+    Bind(second, Stack(Variable("second")), s);
+  };
+  const auto Win = [&](int c, int u, int r) {
+    EXPECT(events.macro_used(loot) == 0);
+    EXPECT(Bind(rare, Stack(Variable("rare")), r) == r);  // only read
+    Bind(uncommon, Stack(Variable("uncommon")), u);
+    Bind(common, Stack(Variable("common")), c);
+    events.macro_used(Macro("Cutscene - Play Cutscene"));
+  };
+  g_level = "Level_205_PirateCards";
+  before = Count();
+  Play(1, 100);  // lost or left: nothing more runs
+  events.macro_used(Macro("Cutscene - Play Cutscene"));
+  EXPECT(Count() == before);
+  Play(25, 50, 1);
+  Win(100, 0, 0);
+  EXPECT(Sent("Cutthroat Carnival: Skystones: Bandit") == 1);
+  Play(25, 50);
+  Win(100, 0, 0);
+  EXPECT(Sent("Cutthroat Carnival: Skystones: Chance") == 1);
+  Play(25, 50);  // a rematch
+  Win(100, 0, 0);
+  EXPECT(Count() == before + 2);
+  Talk();  // bribed: no match
+  Win(100, 0, 0);
+  EXPECT(Sent("Cutthroat Carnival: Skystones: Fangs") == 1);
+  Play(50, 75, 1);
+  Win(0, 100, 0);
+  EXPECT(Sent("Cutthroat Carnival: Skystones: Dreadbeard") == 1);
+  EXPECT(Count() == before + 4);
+  g_level = "Level_211_Final_Level";
+  Play(80, 100);
+  Win(0, 30, 70);
+  EXPECT(Sent("Bringing Order to Chaos!: Skystones: Freebot 002") == 1);
+  EXPECT(Sent("Bringing Order to Chaos!: Skystones: Freebot 001") == 0);
+  g_level = "Level_215_Enter_Arkus";
+  Play(70, 70);
+  Win(60, 30, 10);
+  EXPECT(Sent("Kaos' Castle: Skystones: Butterworth") == 1);
+  g_level = "Level_Hub_2_Stage_3";
+  Play(70, 70);
+  events.macro_used(loot);  // the numbers of the win never come: the level tells
+  events.macro_used(Macro("Cutscene - Play Cutscene"));
+  EXPECT(Sent("Dread-Yacht: Skystones: Dreadbeard") == 1);
+  g_level = "Level_213_Tutotial";  // nobody plays there
+  before = Count();
+  Win(70, 30, 0);
+  EXPECT(Count() == before);
 
   events.shutdown();
   // A game from before the padlocks: the mod loads and leaves the field it doesn't have alone.

@@ -18,6 +18,7 @@ add_library(archipelago SHARED
     src/main.cpp
     src/host.cpp
     src/archipelago/ap_bridge.cpp
+    src/archipelago/ap_challenges.cpp
     src/archipelago/ap_chapters.cpp
     src/archipelago/ap_collection.cpp
     src/archipelago/ap_level_cap.cpp

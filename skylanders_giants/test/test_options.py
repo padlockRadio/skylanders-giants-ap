@@ -236,8 +236,8 @@ class TestUpgradeGating(unittest.TestCase):
             self.assertEqual(world.fill_slot_data()["all_soul_gems"], int(on))
         self.assertEqual((LOCATION_NAME_TO_ID["Spyro: Upgrade 5"], LOCATION_NAME_TO_ID["Spyro: Wow Pow"]),
                          (2208100591, 2208100594))
-        for ids, first in ((LOCATION_NAME_TO_ID, "Bash: Soul Gem Upgrade"), (ITEM_NAME_TO_ID, "Soul Gem (Bash)")):
-            self.assertEqual(ids[first], max(ids.values()) - 31)
+        self.assertEqual((LOCATION_NAME_TO_ID["Bash: Soul Gem Upgrade"], ITEM_NAME_TO_ID["Soul Gem (Bash)"]),
+                         (2208101168, 2208000443))
 
     def test_global(self) -> None:
         self._check(False)
@@ -329,3 +329,92 @@ class TestAdventurePacks(unittest.TestCase):
                 have.collect(world.create_item(pack.name), prevent_sweep=True)
                 for loc in locations:
                     self.assertTrue(loc.can_reach(have), loc.name)
+
+
+class TestHeroicsanity(unittest.TestCase):
+    def _state(self, multiworld, names):
+        from BaseClasses import CollectionState
+        state = CollectionState(multiworld)
+        for name in names:
+            state.collect(multiworld.worlds[1].create_item(name), prevent_sweep=True)
+        return state
+
+    def test_every_challenge_is_one_check(self) -> None:
+        """All 45, in every figure pool, and none without the option."""
+        from ..locations import HEROIC_LOCATIONS
+        self.assertEqual(len(set(HEROIC_LOCATIONS)), 45)
+        for pool, variants in ((0, 0), (0, 1), (1, 0), (1, 1)):
+            multiworld = generate([{"heroicsanity": True, "figure_pool": pool, "variants": variants}], 1)
+            names = [loc.name for loc in multiworld.get_locations(1) if loc.name.startswith("Heroic Challenge: ")]
+            self.assertEqual(sorted(names), sorted(HEROIC_LOCATIONS))
+            self.assertEqual(multiworld.worlds[1].fill_slot_data()["heroicsanity"], 1)
+        self.assertFalse([loc for loc in generate([{}], 1).get_locations(1) if loc.name.startswith("Heroic Challenge")])
+
+    def test_a_challenge_needs_what_opens_it(self) -> None:
+        """A character's Giants release (not one from Spyro's Adventure), or Auric's shop, or nothing."""
+        from ..data.levels import HEROIC_CHALLENGES, STORY
+        from ..locations import HEROIC_LOCATIONS
+        multiworld = generate([{"heroicsanity": True, "figure_pool": "all_compatible", "variants": True}], 1)
+        world = multiworld.worlds[1]
+        start = {f.character for f in world.starting_figures}
+        everything = [i.name for i in multiworld.itempool]
+        chapters = {c.name: c for c in STORY}
+        for challenge, name in zip(HEROIC_CHALLENGES, HEROIC_LOCATIONS):
+            with self.subTest(name):
+                location = multiworld.get_location(name, 1)
+                if challenge.character:
+                    figures = [f for f in world.pool_figures if f.character == challenge.character]
+                    old = [f.name for f in figures if not f.giants_release]
+                    self.assertEqual(location.can_reach(self._state(multiworld, old)), challenge.character in start)
+                    for f in figures:
+                        if f.giants_release:
+                            self.assertTrue(location.can_reach(self._state(multiworld, [f.name])), f.name)
+                elif challenge.shop in chapters:
+                    self.assertFalse(location.can_reach(self._state(multiworld, [])))
+                    without = [n for n in everything if n != "Progressive Chapter Unlock"]
+                    self.assertFalse(location.can_reach(self._state(multiworld, without)))
+                    unlocks = ["Progressive Chapter Unlock"] * (chapters[challenge.shop].number - 2)
+                    self.assertTrue(location.can_reach(self._state(multiworld, without + unlocks)))
+                else:
+                    self.assertTrue(location.can_reach(self._state(multiworld, [])))
+
+
+class TestStonesanity(unittest.TestCase):
+    def test_every_opponent_is_one_check(self) -> None:
+        from ..data.levels import HUB_SKYSTONES, SKYSTONES, STORY
+        from ..locations import skystones_locations
+        expected = [n for where in SKYSTONES for n in skystones_locations(where)]
+        self.assertEqual(len(set(expected)), 24)
+        self.assertLessEqual(set(SKYSTONES) - {HUB_SKYSTONES}, {c.name for c in STORY})
+        multiworld = generate([{"stonesanity": True}], 1)
+        names = [loc.name for loc in multiworld.get_locations(1) if ": Skystones: " in loc.name]
+        self.assertEqual(sorted(names), sorted(expected))
+        self.assertFalse([loc for loc in generate([{}], 1).get_locations(1) if ": Skystones: " in loc.name])
+
+    def test_the_first_stones_are_won_in_chapter_4(self) -> None:
+        """Without stones nobody plays: no opponent is in logic before Chapter 4 opens, and then Fangs is."""
+        from BaseClasses import CollectionState
+        multiworld = generate([{"stonesanity": True}], 1)
+        world = multiworld.worlds[1]
+        opponents = [loc for loc in multiworld.get_locations(1) if ": Skystones: " in loc.name]
+        state = CollectionState(multiworld)
+        for item in multiworld.itempool:
+            if item.name != "Progressive Chapter Unlock":
+                state.collect(item, prevent_sweep=True)
+        for unlocks, expected in ((0, 0), (1, 0), (2, 8), (3, 9)):  # Chapters 2-4 and the Dread-Yacht, then 5's
+            have = state.copy()
+            for _ in range(unlocks):
+                have.collect(world.create_item("Progressive Chapter Unlock"), prevent_sweep=True)
+            self.assertEqual(sum(loc.can_reach(have) for loc in opponents), expected, unlocks)
+        start = CollectionState(multiworld)
+        for _ in range(2):
+            start.collect(world.create_item("Progressive Chapter Unlock"), prevent_sweep=True)
+        self.assertTrue(multiworld.get_location("Cutthroat Carnival: Skystones: Fangs", 1).can_reach(start))
+
+    def test_the_mod_can_tell_the_opponents_apart(self) -> None:
+        """What ap_challenges.cpp goes by differs between any two opponents of a level."""
+        from ..data.levels import SKYSTONES
+        for where, opponents in SKYSTONES.items():
+            self.assertEqual(len({(o.loot, o.moves, o.block) for o in opponents}), len(opponents), where)
+            for o in opponents:
+                self.assertEqual(sum(o.loot), 100, o.name)

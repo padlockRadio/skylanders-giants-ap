@@ -18,7 +18,9 @@ from worlds.AutoWorld import WebWorld, World
 from worlds.LauncherComponents import Component, Type, components, launch as launch_component
 
 from .data.achievements import ACHIEVEMENTS, Achievement, achievement_location
-from .data.levels import ARENAS, FREE_CHAPTERS, PACKS, HAT_IDS, PICKUP_NEEDS, SHOP_HATS, STORY, Chapter
+from .data.levels import (
+    ARENAS, FREE_CHAPTERS, HAT_IDS, HEROIC_CHALLENGES, PACKS, PICKUP_NEEDS, SHOP_HATS, SKYSTONES, STORY, Chapter,
+)
 from .items import (
     BOOST_ITEM, FIGURES, FIGURES_BY_NAME, PAINT_ONLY_BASE, FILLER, GAME, GLOBAL_UPGRADE, ITEM_GROUPS, ITEM_NAME_TO_ID,
     LEVEL_CAP_ITEM, LEVEL_CAP_ITEMS, LEVEL_CAP_START, LEVEL_CAP_STEP, MAX_TIERS, PROGRESSIVE_CHAPTER, SHOP_HAT_ITEMS, Figure, SkylandersGiantsItem,
@@ -216,18 +218,17 @@ class SkylandersGiantsWorld(World):
                 for name, rule in zip(kinds["chest"], self.pickup_rules(c, "chest", kinds["chest"])):
                     self._add(region, name, rule)
             if o.stonesanity:
-                for name in kinds["skystones"]:
-                    self._add(region, name)
+                for name, rule in zip(kinds["skystones"], self.skystones_rules(c)):
+                    self._add(region, name, rule)
 
         self._create_shop_locations(hub)
         if o.stonesanity:
-            for name in HUB_SKYSTONES_LOCATIONS:
-                self._add(hub, name)
-        # Heroic Challenges and Brock's Arena open as the story goes on on the Dread-Yacht. Until their
-        # exact unlock points are read from the game, each needs a chapter of matching progress.
+            for name in HUB_SKYSTONES_LOCATIONS:  # there from the end of Chapter 4 on
+                self._add(hub, name, self._story_progress(4))
         if o.heroicsanity:
-            for k, name in enumerate(HEROIC_LOCATIONS):
-                self._add(hub, name, self._story_progress(min(16, 2 + k // 3)))
+            self._create_heroic_locations(hub)
+        # Brock's Arena opens as the story goes on on the Dread-Yacht. Until its exact unlock points are read
+        # from the game, each arena needs a chapter of matching progress.
         if o.arenasanity:
             per_arena = ARENAS[0][1]
             for k, name in enumerate(ARENA_LOCATIONS):
@@ -289,6 +290,35 @@ class SkylandersGiantsWorld(World):
                 rule = None if c.number == 2 else self.full_clear_rule(c)
             for hat, _ in hats:
                 self._add(region, shop_hat_location(shop, hat), rule)
+
+    def skystones_rules(self, c: Chapter) -> list[Rule | None]:
+        """Rules for a chapter's Skystones opponents, as locations.skystones_locations lists them."""
+        # Where the opponents stand isn't mapped, so they need what the chapter's unmapped pickups do. Fangs
+        # teaches the game on Chapter 4's main path and gives the first stones: without any, the opponents of
+        # Chapters 2 and 3 don't play. (The chapters after 4 are never open before it.)
+        opponents = SKYSTONES.get(c.name, ())
+        if c.number == 4:
+            return [None] + [self.full_clear_rule(c)] * (len(opponents) - 1)
+        rule = self.full_clear_rule(c)
+        if c.number < 4:
+            rule = rule & self._story_progress(4)
+        return [rule] * len(opponents)
+
+    def _create_heroic_locations(self, hub: Region) -> None:
+        """Cali has the challenges on the Dread-Yacht, first walked freely after Chapter 2."""
+        shops = {c.name: c for c in STORY}
+        for challenge, name in zip(HEROIC_CHALLENGES, HEROIC_LOCATIONS):
+            region, rule = hub, self._story_progress(2)
+            if challenge.shop in shops:  # bought from Auric there, as his hats
+                c = shops[challenge.shop]
+                region, rule = self.multiworld.get_region(c.name, self.player), rule & self.full_clear_rule(c)
+            elif challenge.character:
+                figures = [f.name for f in self.pool_figures
+                           if f.character == challenge.character and f.giants_release]
+                if not figures:
+                    continue  # nothing in this seed opens it
+                rule = rule & HasAny(*figures)
+            self._add(region, name, rule)
 
     def _story_progress(self, chapter_number: int) -> Rule:
         return CanReachLocation(f"{STORY[chapter_number - 1].name}: Complete", parent_region_name=STORY[chapter_number - 1].name)

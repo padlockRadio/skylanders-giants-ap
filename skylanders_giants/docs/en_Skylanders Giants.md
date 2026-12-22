@@ -44,8 +44,20 @@ kinds are separate: buying a hat never sends a hat box's check. As options:
 treasure chests, the game's 45 achievements (the ones that take skill, luck or a long grind only
 ever hold filler) and, with Upgradesanity, the upgrades each character first owns.
 
-Not yet, because the game can't report them: Skystones players, Heroic Challenges and Brock's Arena
-challenges.
+Two more options (0.0.24), each check sent once, for the first win in this game:
+
+- Heroicsanity: the 45 Heroic Challenges, played from Cali on the Dread-Yacht. Whoever wins one sends its
+  check, also a Skylander that already has the reward; what a Skylander won before doesn't count. 40 open
+  once their character's Giants figure (a Series 2 or LightCore for those from Spyro's Adventure) was on the
+  portal, and then anyone can play them. Auric sells four: Charm Hunt in Chapter 4, This Bomb's For You in
+  Chapter 8, Chompy Chomp-Down in Chapter 10 and Flip the Script on the Dread-Yacht. Arachnid Antechamber is
+  always there.
+- Stonesanity: the 24 Skystones opponents, 23 in the chapters and Dreadbeard on the Dread-Yacht (after
+  Chapter 4). They only play once you have stones, which Fangs in Chapter 4 gives, so Chapters 2 and 3 have
+  theirs on a second visit. An opponent who takes a bribe instead of a match counts as beaten, as in the
+  game. None can be missed: play the chapter again.
+
+Not yet, because the game can't report them: Brock's Arena challenges.
 
 ## Which items can be in other worlds?
 

@@ -1,7 +1,7 @@
 from BaseClasses import Location
 
 from .data.achievements import ACHIEVEMENTS, achievement_location
-from .data.levels import ARENAS, HEROIC_CHALLENGES, HUB_SKYSTONES, PACKS, SHOP_HATS, STORY, Chapter, late_hats
+from .data.levels import ARENAS, HEROIC_CHALLENGES, HUB_SKYSTONES, PACKS, SHOP_HATS, SKYSTONES, STORY, Chapter, late_hats
 from .items import CHARACTERS, FIGURES, GAME, new_in_giants, upgrade_slots
 
 BASE_ID = 2_208_100_000
@@ -10,6 +10,11 @@ HUB = "Dread-Yacht"
 
 class SkylandersGiantsLocation(Location):
     game = GAME
+
+
+def skystones_locations(where: str) -> list[str]:
+    """The checks for beating a chapter's (or HUB_SKYSTONES') Skystones opponents, as SKYSTONES lists them."""
+    return [f"{where}: Skystones: {o.name}" for o in SKYSTONES.get(where, ())]
 
 
 def chapter_locations(c: Chapter) -> dict[str, list[str]]:
@@ -26,13 +31,15 @@ def chapter_locations(c: Chapter) -> dict[str, list[str]]:
         "luck_o_tron": [f"{n}: Luck-O-Tron Wheel"] if c.level.startswith("Level_2") else [],
         "hat": [f"{n}: Hat {k}" for k in range(1, c.hats + 1)],
         "chest": [f"{n}: Chest {k}" for k in range(1, c.chests + 1)],
-        "skystones": [f"{n}: Skystones Player {k}" for k in range(1, c.skystones + 1)],
+        "skystones": skystones_locations(n),
     }
 
 
 ACHIEVEMENT_LOCATIONS = [achievement_location(a) for a in ACHIEVEMENTS]
-HUB_SKYSTONES_LOCATIONS = [f"{HUB}: Skystones Player {k}" for k in range(1, HUB_SKYSTONES + 1)]
-HEROIC_LOCATIONS = [f"Heroic Challenge {k}" for k in range(1, HEROIC_CHALLENGES + 1)]
+HUB_SKYSTONES_LOCATIONS = skystones_locations(HUB_SKYSTONES)
+# Ids of three more opponents on the Dread-Yacht, counted before 0.0.24 but not there; never in a seed.
+RETIRED_LOCATIONS = [f"{HUB}: Skystones Player {k}" for k in range(2, 5)]
+HEROIC_LOCATIONS = [f"Heroic Challenge: {c.title}" for c in HEROIC_CHALLENGES]
 ARENA_LOCATIONS = [f"{arena}: Challenge {k}" for arena, count in ARENAS for k in range(1, count + 1)]
 
 
@@ -48,10 +55,11 @@ def upgrade_locations(owner: str, slots: list[str]) -> list[str]:
 def _all_location_names() -> list[str]:
     names: list[str] = []
     late = [f"{c.name}: Hat {k}" for c in STORY + PACKS for k in late_hats(c)]
+    late_opponents = [n for c in STORY for n in skystones_locations(c.name)[c.skystones:]]
     for c in STORY + PACKS:
         for key, kind in chapter_locations(c).items():
-            names += [n for n in kind if n not in late]
-    names += HUB_SKYSTONES_LOCATIONS + HEROIC_LOCATIONS + ARENA_LOCATIONS
+            names += [n for n in kind if n not in late and n not in late_opponents]
+    names += HUB_SKYSTONES_LOCATIONS + RETIRED_LOCATIONS + HEROIC_LOCATIONS + ARENA_LOCATIONS
     names += ACHIEVEMENT_LOCATIONS
     owners = [(ch, [f for f in FIGURES if f.character == ch]) for ch in CHARACTERS]
     owners += [(f.name, [f]) for f in FIGURES if f.kind == "skylander"]
@@ -63,7 +71,9 @@ def _all_location_names() -> list[str]:
     names += late  # hats found in 0.0.9: last, so no earlier id moves
     names += [shop_hat_location(shop, hat) for shop, hats in SHOP_HATS.items() for hat, _ in hats]  # 0.0.15
     names += [f"{ch}: Soul Gem Upgrade" for ch in CHARACTERS]  # 0.0.23: the Spyro's Adventure ones; the rest are above
+    names += late_opponents  # 0.0.24
     return list(dict.fromkeys(names))
 
 
-LOCATION_NAME_TO_ID = {name: BASE_ID + i for i, name in enumerate(_all_location_names())}
+LOCATION_NAME_TO_ID = {name: BASE_ID + i for i, name in enumerate(_all_location_names())
+                       if name not in RETIRED_LOCATIONS}
