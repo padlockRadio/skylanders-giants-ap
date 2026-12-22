@@ -192,9 +192,12 @@ def heroic_challenge(g: Play, server: Program) -> str:
     says nothing about playing the challenge itself. Last: the jump out of a challenge leaves the game in its
     challenge mode, and the next chapter then starts without the player."""
     g.walk((23, 18), (10, 17), near=1.5)
-    g.tap("y", 1.5)
     start = g.size()
-    for _ in range(12):
+    for n in range(18):
+        if n % 6 == 0:
+            if n:
+                g.push(-1, 0)  # not near enough to Cali yet; does nothing while she talks
+            g.tap("y", 1.5)
         g.tap("a", 1.5)
         if "Where: Challenge" in g.since(start):
             break
