@@ -68,6 +68,11 @@ int Boosts();
 // The level cap (slot_data.level_cap with its Level Cap Increase items), 0 when off. Cheap, any thread.
 int LevelCap();
 
+#if defined(ARCHIPELAGO_DEVTEST)
+// The connected slot's name (ap_devtest.cpp).
+std::string PlayerName();
+#endif
+
 // A slot_data value from session.txt ("" when there is none).
 std::string SlotData(std::string_view key);
 

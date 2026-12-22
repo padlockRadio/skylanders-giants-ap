@@ -26,6 +26,12 @@ add_library(archipelago SHARED
     src/archipelago/ap_state.cpp
     src/archipelago/ap_upgrades.cpp
     src/archipelago/ap_deathlink.cpp)
+# The automatic test cycle's commands (tools/playtest): off, and never in a DLL for players.
+option(ARCHIPELAGO_DEVTEST "Developer: build the test cycle's commands into archipelago.dll" OFF)
+if(ARCHIPELAGO_DEVTEST)
+    target_sources(archipelago PRIVATE src/archipelago/ap_devtest.cpp)
+    target_compile_definitions(archipelago PRIVATE ARCHIPELAGO_DEVTEST)
+endif()
 target_include_directories(archipelago PRIVATE include src)
 set_target_properties(archipelago PROPERTIES PREFIX "")
 

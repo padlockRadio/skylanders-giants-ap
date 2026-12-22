@@ -4,7 +4,9 @@
 //   - Flynn's cutscenes add "Cutscene - Add Scene - Dialogue Yes/No" with the question
 //     "Flynn_YES/NO_string" and end in "Cutscene Sequence - Change Level", loading the chapter after
 //     the last one finished: 2 finished loads Level_201 (Chapter 3), 3 Level_205, and so on;
-//   - yes sets the global "Dialogue Last YesNo Accepted" to 1 (no: to 0) and right after it the dialogue's
+//   - the question's screen sets the global "Dialogue Last YesNo Accepted" to 0 when it opens (test cycle
+//     2026-12-22: taken for a "no", it ended the wait and Flynn left every time);
+//   - yes sets that global to 1 (no: to 0) and right after it the dialogue's
 //     own "dialogue accepted" to 1, then "CS Dialogue Yes/No - Complete" copies that into another variable
 //     of the same name, which the cutscene branches on: 0 plays Flynn's "no" and stays in the hub.
 //
@@ -145,7 +147,9 @@ void ChapterValueStored(uint8_t* base, uint32_t cell, uint32_t target) {
     std::lock_guard lock(g_mutex);
     if (g_question == kNone) return;
     if (var == kAnswer) {
-      g_question = raw ? kYes : kNone;
+      // 0 also comes when the question is put on screen, before the answer: it stays asked. The next
+      // question of anyone's ends it (ChapterParameterBound).
+      g_question = raw ? kYes : kAsked;
       g_dialogue = 0;
       return;
     }

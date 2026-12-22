@@ -21,6 +21,7 @@
 #include "archipelago/ap_chapters.h"
 #include "archipelago/ap_collection.h"
 #include "archipelago/ap_deathlink.h"
+#include "archipelago/ap_devtest.h"
 #include "archipelago/ap_upgrades.h"
 #include "archipelago/ap_ids.h"
 #include "archipelago/ap_level_cap.h"
@@ -130,6 +131,9 @@ void OnScriptAssign(uint32_t target) {
 
 void OnScriptValueStored(uint32_t cell, uint32_t type, uint32_t target, uint32_t target_type) {
   if (uint8_t* base = GuestBase()) {
+#if defined(ARCHIPELAGO_DEVTEST)
+    DevValueStored(base, cell, type, target);  // first: the rest sees what the game will
+#endif
     TraceValueStored(base, cell, type, target);  // archipelago_script_trace only
     CollectionValueStored(base, cell, type, target, target_type);
     UpgradeValueStored(base, cell, type, target);
@@ -142,6 +146,9 @@ int OnMacroUsed(uint32_t def) {
   uint8_t* base = GuestBase();
   if (!base) return 0;
   TraceMacroUse(base, def);  // archipelago_script_trace only
+#if defined(ARCHIPELAGO_DEVTEST)
+  DevMacroUsed(base, def);
+#endif
   DeathMacroUsed(base, def);  // Death Link Send
   ChallengeMacroUsed(base, def);  // Heroic Challenges and Skystones
   return SkipMacro(base, def) ? 1 : 0;
@@ -188,6 +195,9 @@ int OnFigureStatLocked(uint16_t toy, uint16_t variant, int kind, int number) {
 }
 
 void OnShutdown() {
+#if defined(ARCHIPELAGO_DEVTEST)
+  StopDevTest();
+#endif
   StopBridge();
 }
 
@@ -222,6 +232,9 @@ extern "C" GIANTS_MOD_EXPORT int GiantsModInit(const GiantsModHost* host, Giants
     return 1;
   }
   InstallBridge(UserDataFolder(), [] { ShowPopups(); });
+#if defined(ARCHIPELAGO_DEVTEST)
+  InstallDevTest(UserDataFolder());
+#endif
   events->script_assign = OnScriptAssign;
   events->script_value_stored = OnScriptValueStored;
   events->macro_used = OnMacroUsed;

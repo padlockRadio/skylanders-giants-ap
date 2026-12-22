@@ -68,6 +68,18 @@ Kind KindOfMacro(std::string_view name) {
   return kNone;
 }
 
+const char* KindName(Kind kind) {
+  switch (kind) {
+    case kHat: return "hat box";
+    case kStoryScroll: return "Story Scroll";
+    case kWingedSapphire: return "Winged Sapphire";
+    case kLegendaryTreasure: return "Legendary Treasure";
+    case kLuckOTron: return "Luck-O-Tron Wheel";
+    case kSoulGem: return "Soul Gem";
+    default: return "pickup";
+  }
+}
+
 // SkipMacro: a hat's or Soul Gem's save, armed by its "collected" 1, for the next 50 ms of this thread.
 thread_local std::chrono::steady_clock::time_point g_hold_save_until{};
 enum Skip : uint8_t { kSkipUnknown = 0, kSkipNever, kSkipSave, kSkipAlways, kSkipHatReport, kSkipCharmReport, kSkipXpAward };
@@ -570,7 +582,13 @@ void CollectionValueStored(uint8_t* base, uint32_t cell, uint32_t type, uint32_t
   // before its item came (before 0.0.12). So only the pickup itself is told, in its own level, and stays
   // away on a replay (0.0.19); elsewhere only a hat whose item arrived is "collected".
   const bool pickup_asks = std::exchange(g_pickup_asks, false);
-  if (pickup_asks && FoundHere(pending.kind)) {
+  const bool found = pickup_asks && FoundHere(pending.kind);
+  if (pickup_asks && ChapterOfLevel(CurrentLevel())) {
+    REXLOG_INFO("Archipelago: this chapter's {} asks if it was found: {}",
+                pending.kind == kHat ? "hat box (hat " + std::to_string(g_hat_id) + ")" : KindName(pending.kind),
+                found ? "yes, it stays away" : "no");
+  }
+  if (found) {
     if (pending.kind == kHat) g_hat_id_known = g_hat_id_shop = false;
     StoreBE<uint32_t>(base + cell, 1u);
     // The next save write is this answer's own.

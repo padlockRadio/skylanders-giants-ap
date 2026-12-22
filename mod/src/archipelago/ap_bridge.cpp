@@ -560,6 +560,15 @@ int ItemCount(std::string_view name) {
   return it == g->item_counts.end() ? 0 : it->second;
 }
 
+#if defined(ARCHIPELAGO_DEVTEST)
+std::string PlayerName() {
+  if (!g) return {};
+  std::lock_guard lock(g->mutex);
+  const auto it = g->session.find("player");
+  return it == g->session.end() ? std::string() : it->second;
+}
+#endif
+
 std::string SlotData(std::string_view key) {
   if (!g) return {};
   std::lock_guard lock(g->mutex);
