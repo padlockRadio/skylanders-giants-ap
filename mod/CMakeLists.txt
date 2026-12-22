@@ -24,8 +24,7 @@ add_library(archipelago SHARED
     src/archipelago/ap_script_trace.cpp
     src/archipelago/ap_state.cpp
     src/archipelago/ap_upgrades.cpp
-    src/archipelago/ap_deathlink.cpp
-    src/archipelago/ap_gold.cpp)
+    src/archipelago/ap_deathlink.cpp)
 target_include_directories(archipelago PRIVATE include src)
 set_target_properties(archipelago PROPERTIES PREFIX "")
 

@@ -2,7 +2,7 @@ from BaseClasses import Location
 
 from .data.achievements import ACHIEVEMENTS, achievement_location
 from .data.levels import ARENAS, HEROIC_CHALLENGES, HUB_SKYSTONES, PACKS, SHOP_HATS, STORY, Chapter, late_hats
-from .items import CHARACTERS, FIGURES, GAME, upgrade_slots
+from .items import CHARACTERS, FIGURES, GAME, new_in_giants, upgrade_slots
 
 BASE_ID = 2_208_100_000
 HUB = "Dread-Yacht"
@@ -53,13 +53,16 @@ def _all_location_names() -> list[str]:
             names += [n for n in kind if n not in late]
     names += HUB_SKYSTONES_LOCATIONS + HEROIC_LOCATIONS + ARENA_LOCATIONS
     names += ACHIEVEMENT_LOCATIONS
-    for ch in CHARACTERS:
-        names += upgrade_locations(ch, upgrade_slots([f for f in FIGURES if f.character == ch]))
-    for f in FIGURES:
-        if f.kind == "skylander":
-            names += upgrade_locations(f.name, upgrade_slots([f]))
+    owners = [(ch, [f for f in FIGURES if f.character == ch]) for ch in CHARACTERS]
+    owners += [(f.name, [f]) for f in FIGURES if f.kind == "skylander"]
+    for owner, figures in owners:
+        slots = upgrade_slots(figures)
+        if not new_in_giants(figures):
+            slots.remove("Soul Gem Upgrade")  # last, below
+        names += upgrade_locations(owner, slots)
     names += late  # hats found in 0.0.9: last, so no earlier id moves
     names += [shop_hat_location(shop, hat) for shop, hats in SHOP_HATS.items() for hat, _ in hats]  # 0.0.15
+    names += [f"{ch}: Soul Gem Upgrade" for ch in CHARACTERS]  # 0.0.23: the Spyro's Adventure ones; the rest are above
     return list(dict.fromkeys(names))
 
 

@@ -22,7 +22,7 @@ from .data.levels import ARENAS, FREE_CHAPTERS, PACKS, HAT_IDS, PICKUP_NEEDS, SH
 from .items import (
     BOOST_ITEM, FIGURES, FIGURES_BY_NAME, PAINT_ONLY_BASE, FILLER, GAME, GLOBAL_UPGRADE, ITEM_GROUPS, ITEM_NAME_TO_ID,
     LEVEL_CAP_ITEM, LEVEL_CAP_ITEMS, LEVEL_CAP_START, LEVEL_CAP_STEP, MAX_TIERS, PROGRESSIVE_CHAPTER, SHOP_HAT_ITEMS, Figure, SkylandersGiantsItem,
-    classification, collectible_items, wow_pow_item, hat_item, legendary_treasure_item, soul_gem_item, upgrade_item, upgrade_slots,
+    classification, collectible_items, wow_pow_item, hat_item, legendary_treasure_item, new_in_giants, soul_gem_item, upgrade_item, upgrade_slots,
 )
 from .locations import (
     ARENA_LOCATIONS, HEROIC_LOCATIONS, HUB, HUB_SKYSTONES_LOCATIONS, LOCATION_NAME_TO_ID, SkylandersGiantsLocation,
@@ -362,25 +362,26 @@ class SkylandersGiantsWorld(World):
         return owners
 
     def _create_upgrade_locations(self, hub: Region) -> None:
-        gem_chapter = {c.soul_gem: c for c in STORY if c.soul_gem}
         per_character = self.options.upgrade_progression == self.options.upgrade_progression.option_progressive_characters
         for owner, figures in self._upgrade_owners().items():
             has_owner = HasAny(*(f.name for f in figures))
+            chain = upgrade_item(owner) if per_character else GLOBAL_UPGRADE
             slots = upgrade_slots(figures)
             for slot, name in zip(slots, upgrade_locations(owner, slots)):
                 # The shop sells a tier only once that many Progressive Upgrade items arrived (the game
                 # reads the same count): Upgrade 1-7 are tiers 1-7. The Soul Gem Upgrade is opened by its
                 # Soul Gem item, Wow Pow by its Wow Pow item.
+                # The game also sells some only after others (each character's prerequisites, read 2026-12-22):
+                # the Soul Gem Upgrade after one of the basic four (Spyro's, Crusher's), so those come first.
                 if slot == "Soul Gem Upgrade":
-                    rule: Rule = has_owner & Has(soul_gem_item(owner))
+                    rule: Rule = has_owner & Has(soul_gem_item(owner)) & Has(chain, 4)
                 elif slot == "Wow Pow":
                     # The game sells a Wow Pow only after a particular upgrade (Trigger Happy's needs Golden
-                    # Machine Gun, a path upgrade), so the whole chain comes first.
+                    # Machine Gun, a path upgrade; Spyro's his Soul Gem Upgrade), so all of those come first.
                     rule = (HasAny(*(f.name for f in figures if f.series2)) & Has(wow_pow_item(owner))
-                            & Has(upgrade_item(owner) if per_character else GLOBAL_UPGRADE, MAX_TIERS))
+                            & Has(soul_gem_item(owner)) & Has(chain, MAX_TIERS))
                 else:
-                    rule = has_owner & Has(upgrade_item(owner) if per_character else GLOBAL_UPGRADE,
-                                           int(slot.rsplit(" ", 1)[1]))
+                    rule = has_owner & Has(chain, int(slot.rsplit(" ", 1)[1]))
                 self._add(hub, name, rule)
 
     # Items -----------------------------------------------------------------------------------------
@@ -433,7 +434,8 @@ class SkylandersGiantsWorld(World):
         if o.level_cap:
             required += [LEVEL_CAP_ITEM] * LEVEL_CAP_ITEMS
         # The shop is gated by these in every seed (0.0.22), so all of them go in; Upgradesanity only makes
-        # the upgrades checks, and adds the Wow Pow items that open theirs.
+        # the upgrades checks, and adds the items whose only place is such a check: the Wow Pows, and the Soul
+        # Gems of the characters from Spyro's Adventure. Without it there is no room for those.
         if o.upgrade_progression == o.upgrade_progression.option_progressive_upgrades:
             required += [GLOBAL_UPGRADE] * MAX_TIERS
         else:
@@ -442,6 +444,8 @@ class SkylandersGiantsWorld(World):
         if o.upgradesanity:
             required += [wow_pow_item(owner) for owner, figures in self._upgrade_owners().items()
                          if "Wow Pow" in upgrade_slots(figures)]
+            required += [soul_gem_item(owner) for owner, figures in self._upgrade_owners().items()
+                         if not new_in_giants(figures)]
         required += [hat_item(c.name, k) for c in self.chapters for k in range(1, c.hats + 1)]
         required += SHOP_HAT_ITEMS
         required += [legendary_treasure_item(c.name) for c in self.chapters if c.legendary_treasures]
@@ -475,6 +479,9 @@ class SkylandersGiantsWorld(World):
             # The mod's shop lock and Upgrade Cap without Upgradesanity. Seeds before 0.0.22 lack it: there
             # Upgradesanity is what turns them on.
             "progressive_upgrades": 1,
+            # The Soul Gem items of the characters from Spyro's Adventure are in this seed. Those before 0.0.23
+            # lack it: the game sells these characters' Soul Gem upgrade by its own rules there.
+            "all_soul_gems": int(bool(self.options.upgradesanity)),
             # Paint-only variants are no items: the game counts each as its base figure.
             "paint_only_base": PAINT_ONLY_BASE,
             "pool_figures": [f.name for f in self.pool_figures],

@@ -117,14 +117,14 @@ class UpgradeCap(DefaultOnToggle):
 
 class Upgradesanity(Toggle):
     """Each upgrade a character first owns is a check: Upgrade 1-4 basic, Upgrade 5-7 the path chosen
-    (either path), the Soul Gem Upgrade (characters new in Giants) and Wow Pow (Series 2 figures).
+    (either path), the Soul Gem Upgrade and Wow Pow (Series 2 figures).
     An upgrade a figure already owns sends its check once its item has arrived, the next time the figure
     is played.
     With or without this, the shop sells Upgrade 1-7 only once that many Progressive Upgrade items arrived
-    (a locked tier costs 99999 gold), and the Soul Gem Upgrade once Soul Gem (character) arrived. Characters
-    from Spyro's Adventure have no Soul Gem in Giants, so their Soul Gem Upgrade is left to the game.
-    Wow Pow (character) items, which open Wow Pow, are only in the seed with this on; otherwise Wow Pow is
-    left to the game."""
+    (a locked one shows a padlock), and the Soul Gem Upgrade once Soul Gem (character) arrived.
+    Two kinds of items are only in the seed with this on: Wow Pow (character), which opens Wow Pow, and
+    Soul Gem (character) for characters from Spyro's Adventure, who have no gem to find in Giants. With this
+    off, the game sells those upgrades as usual."""
     display_name = "Upgradesanity"
 
 

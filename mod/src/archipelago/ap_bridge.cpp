@@ -278,6 +278,9 @@ void PollSession() {
       g->folder = folder;
       g->item_counts.clear();
       g->scouts.clear();
+      // The slot before's gold and XP: against this one's paid amounts they would look like waiting ones.
+      g->gold_received = g->gold_given = g->xp_received = g->xp_given = 0;
+      UpdatePending();
       new_folder = true;
     }
   }
@@ -518,12 +521,12 @@ int64_t GoldWaiting() {
   return std::max<int64_t>(0, g->gold_received - g->gold_given);
 }
 
-int64_t TakeGold(const char* where) {
+int64_t TakeGold(const char* where, int64_t most) {
   if (!RewardsPending()) return 0;
   std::lock_guard lock(g->mutex);
-  const int64_t amount = std::max<int64_t>(0, g->gold_received - g->gold_given);
-  if (!amount) return 0;
-  g->gold_given = g->gold_received;
+  const int64_t amount = std::min(most, std::max<int64_t>(0, g->gold_received - g->gold_given));
+  if (amount <= 0) return 0;
+  g->gold_given += amount;
   g->rewards_dirty = true;
   UpdatePending();
   REXLOG_INFO("Archipelago: {} gold from received items added to {}", amount, where);

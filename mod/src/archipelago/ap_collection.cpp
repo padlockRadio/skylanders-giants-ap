@@ -144,13 +144,22 @@ thread_local Clock::time_point g_skip_charm_until{}, g_skip_equip_until{};
 thread_local bool g_equip_answered = false, g_equip_asked = false;
 
 // Hat Cap and the level cap: which of a figure's values "Save - Get/Set Minion Save Val" is reading (or
-// writing): its hat (pp_Hat), its XP (pp_Exp) or another.
-enum SavedValue : uint8_t { kSavedOther = 0, kSavedHat, kSavedXp };
+// writing): its hat (pp_Hat), its XP (pp_Exp), its gold (pp_Money) or another.
+enum SavedValue : uint8_t { kSavedOther = 0, kSavedHat, kSavedXp, kSavedGold };
 thread_local SavedValue g_saved_value = kSavedOther;
 // "Game - Award Experience" reads the figure's XP to add to it and write it back: that read keeps the
 // real XP, or a figure above the cap would lose what it has.
 thread_local bool g_reading_for_award = false;
 thread_local bool g_binding_value = false;  // the next store is the binding of its "val", not the answer
+
+// Gold items. Whoever changes a figure's gold (a pickup's award, a purchase) reads it with that macro, adds
+// or subtracts, and writes it back at once. So a reading has the gold waiting on top, on the screen and in
+// the shop too, and the gold counts as given only when such a reading is written back: a shop closed without
+// a purchase leaves it waiting. (Play test 2026-12-22: gold added to "money value", the number for the
+// screen, or to the copies of it in memory, was gone at the game's next reading.)
+constexpr int32_t kMaxGold = 65000;
+thread_local int32_t g_gold_in_reading = 0;  // the waiting gold in the last reading
+thread_local bool g_saved_set = false;       // the macro writes
 
 // A parameter of a collection macro being bound on this thread, for the value store hook
 // (CollectionValueStored), which sees its evaluated value right after.
@@ -322,7 +331,24 @@ void CollectionParameterValue(uint8_t* base, uint32_t param, uint32_t value) {
   Role role = kNoRole;
   if (base[name] == 'c' && std::memcmp(base + name, kCollected, sizeof(kCollected)) == 0) role = kRoleCollected;
   if (base[name] == 'h' && std::memcmp(base + name, kHatId, sizeof(kHatId)) == 0) role = kRoleId;
-  if (g_saved_value != kSavedOther && base[name] == 'v' && std::memcmp(base + name, kVal, sizeof(kVal)) == 0) g_binding_value = true;
+  if (g_saved_value != kSavedOther && base[name] == 'v' && std::memcmp(base + name, kVal, sizeof(kVal)) == 0) {
+    g_binding_value = true;
+    if (g_saved_value == kSavedGold && g_saved_set) {
+      // A fixed amount (a figure reset) isn't the reading written back.
+      const uint32_t stack = LoadBE<uint32_t>(base + value + 8);
+      const int32_t gold = std::exchange(g_gold_in_reading, 0);
+      if (gold > 0 && GuestHeap(stack) && LoadBE<uint32_t>(base + stack + 8) != 0) TakeGold("the Skylander's gold, saved", gold);
+      g_saved_value = kSavedOther;
+      g_binding_value = false;
+    }
+    return;
+  }
+  static constexpr char kSet[] = "set";
+  if (g_saved_value == kSavedGold && base[name] == 's' && std::memcmp(base + name, kSet, sizeof(kSet)) == 0) {
+    const uint32_t stack = LoadBE<uint32_t>(base + value + 8);
+    g_saved_set = GuestHeap(stack) && LoadBE<uint32_t>(base + stack + 8) == 0 && LoadBE<uint32_t>(base + stack + 0x20) != 0;
+    return;
+  }
   static constexpr char kWidgetId[] = "widget id";
   if (base[name] == 'w' && std::memcmp(base + name, kWidgetId, sizeof(kWidgetId)) == 0) {
     // A level's wheel gives none (-1, its level's own); the Luck-O-Tron's menus go through them all.
@@ -390,10 +416,13 @@ void CollectionParameterBound(uint8_t* base, uint32_t param) {
   const uint32_t macro = LoadBE<uint32_t>(base + param + 0x38);
   const bool for_award = std::exchange(g_reading_for_award, false);
   g_saved_value = kSavedOther;
+  g_saved_set = false;
   if (!GuestHeap(macro) || !TextIs(base, LoadBE<uint32_t>(base + macro + 8), kSaveValMacro)) return;
   const std::string_view which = FirstItemName(base, LoadBE<uint32_t>(base + param + 0x30), 8);
   if (which == "pp_Hat") g_saved_value = kSavedHat;
   if (which == "pp_Exp" && !for_award) g_saved_value = kSavedXp;
+  if (which == "pp_Money") g_saved_value = kSavedGold;
+  else g_gold_in_reading = 0;
 }
 
 namespace {
@@ -465,6 +494,14 @@ void HatValueStored(uint8_t* base, uint32_t cell) {
 // The level cap: the figure's XP as the same macro answers it. The game works out the level from it each
 // time (health, damage, critical hits, the number on the screen), so an XP above the cap reads as the
 // cap's top. Only the answer changes, as with the hat: the figure keeps its XP.
+void GoldValueStored(uint8_t* base, uint32_t cell) {
+  const int32_t gold = int32_t(LoadBE<uint32_t>(base + cell));
+  g_gold_in_reading = 0;
+  if (gold < 0 || gold >= kMaxGold) return;
+  g_gold_in_reading = int32_t(std::min<int64_t>(GoldWaiting(), kMaxGold - gold));
+  if (g_gold_in_reading > 0) StoreBE<uint32_t>(base + cell, uint32_t(gold + g_gold_in_reading));
+}
+
 void XpValueStored(uint8_t* base, uint32_t cell) {
   const uint32_t xp = LoadBE<uint32_t>(base + cell);
   const uint32_t capped = CapXpRead(xp);
@@ -486,6 +523,7 @@ void CollectionValueStored(uint8_t* base, uint32_t cell, uint32_t type, uint32_t
       const SavedValue which = std::exchange(g_saved_value, kSavedOther);
       if (which == kSavedHat) HatValueStored(base, cell);
       if (which == kSavedXp) XpValueStored(base, cell);
+      if (which == kSavedGold) GoldValueStored(base, cell);
       return;
     }
     if (var == kStoredEquip && LoadBE<uint32_t>(base + cell) == ~0u) {
@@ -558,6 +596,8 @@ void CollectionValueStored(uint8_t* base, uint32_t cell, uint32_t type, uint32_t
     REXLOG_INFO("Archipelago: \"{}\": its item arrived or the shop sold it, so the game is told the hat is collected", location);
   }
 }
+
+bool GoldInReading() { return g_gold_in_reading > 0; }
 
 bool HatWearable(int32_t id) { return !HatCapOn() || id < 0 || HatIdReceived(id); }
 

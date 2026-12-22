@@ -82,11 +82,9 @@ GLOBAL_UPGRADE = "Progressive Upgrade"
 
 def upgrade_slots(figures: list[Figure]) -> list[str]:
     """The upgrades a character (all its figures) or one figure can buy in Giants, in tier order:
-    Upgrade 1-4 basic, 5-7 the chosen path, the Soul Gem upgrade for Giants-era characters (their
-    gems lie in Giants' chapters), and Wow Pow for Series 2 figures."""
-    slots = [f"Upgrade {k}" for k in range(1, 8)]
-    if any(f.giants_era for f in figures):
-        slots.append("Soul Gem Upgrade")
+    Upgrade 1-4 basic, 5-7 the chosen path, the Soul Gem upgrade (Spyro's is Earth Pound), and
+    Wow Pow for Series 2 figures."""
+    slots = [f"Upgrade {k}" for k in range(1, 8)] + ["Soul Gem Upgrade"]
     if any(f.series2 for f in figures):
         slots.append("Wow Pow")
     return slots
@@ -136,6 +134,12 @@ def soul_gem_item(character: str) -> str:
     return f"Soul Gem ({character})"
 
 
+def new_in_giants(figures: list[Figure]) -> bool:
+    """A character new in Giants has its Soul Gem in a chapter. One from Spyro's Adventure had it in that
+    game: here its Soul Gem is an item without a pickup, in seeds with Upgradesanity (0.0.23)."""
+    return any(f.giants_era for f in figures)
+
+
 def collectible_items(c) -> list[str]:
     """The items a chapter's collectibles give (0.0.12): picked up, each is only a check, and the game's
     collection fills in when the item arrives. Hats and Legendary Treasures have their own items."""
@@ -165,6 +169,7 @@ def _all_item_names() -> list[str]:
     names += [PROGRESSIVE_CHAPTER]  # 0.0.12
     names += [wow_pow_item(ch) for ch in CHARACTERS if any(f.series2 for f in FIGURES if f.character == ch)]  # 0.0.13
     names += SHOP_HAT_ITEMS  # 0.0.15
+    names += [soul_gem_item(ch) for ch in CHARACTERS if soul_gem_item(ch) not in names]  # 0.0.23
     return names
 
 

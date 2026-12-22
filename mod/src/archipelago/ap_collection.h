@@ -30,6 +30,8 @@ void CollectionValueStored(uint8_t* base, uint32_t cell, uint32_t type, uint32_t
 // Champion Token's "collected" 1) and its pop-up ("UI - Theatrical Report - Hat - Create", "... - Soul
 // Gem - Create") don't run, so the game neither grants it nor shows it. The item comes from the
 // multiworld instead.
+// Whether the gold waiting is in the gold the scripts last read, so the award about to be made has it.
+bool GoldInReading();
 bool SkipMacro(uint8_t* base, uint32_t def);
 // Hat Cap: whether a Skylander may wear the hat with this game id (the figure's hat value - 1):
 // always with Hat Cap off, no hat (id < 0) or a hat whose item arrived.

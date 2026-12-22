@@ -20,11 +20,15 @@ haven't received has it taken off. The figure itself keeps its hat, which shows 
 That goes for the hats the shops sell as well: buying one is its check, wearing it needs its item.
 
 Upgrades are locked in every seed: Persephone sells Upgrade 1-7 (four basic, then three of the chosen path)
-only once that many Progressive Upgrade items arrived, and the Soul Gem Upgrade once its Soul Gem item
-arrived. A locked one costs 99999 gold. With Upgrade Cap, the ones a figure already owns are off until then.
-With Upgradesanity, Upgrade Progression can give each character its own chain, and Wow Pows have items of
-their own. Without it there is one chain of 7 for every figure, since no other checks have room for more,
-and Wow Pows are left to the game. In seeds made before 0.0.22 without Upgradesanity, no upgrade is locked.
+only once that many Progressive Upgrade items arrived, and the Soul Gem Upgrade once that character's Soul Gem
+item arrived. A locked one shows the game's padlock and "Unavailable". The game also hides some upgrades until
+you own the ones before them. With Upgrade Cap, the ones a figure already owns are off until received.
+With Upgradesanity, Upgrade Progression can give each character its own chain, Wow Pows have items of their
+own, and so do the Soul Gems of characters from Spyro's Adventure (Soul Gem (Spyro) opens Earth Pound), who
+have no gem to find in Giants. Without it there is one chain of 7 for every figure, since no other checks have
+room for more, and the game sells Wow Pows and those characters' Soul Gem Upgrades as usual. In seeds made
+before 0.0.22 without Upgradesanity, no upgrade is locked; in those before 0.0.23, Soul Gem Upgrades of
+characters from Spyro's Adventure aren't.
 
 ## What is the goal?
 
@@ -55,9 +59,9 @@ Chestsanity and Achievementsanity. With all figures and Variants as Items that c
 few; then that many variants, picked at random, start unlocked.
 
 Picking up a collectible sends its check and nothing else: the game's collection, its hat menu and the
-accolades that count collectibles fill in only from items received. Received gold and XP are added to
-your next pickup or award, and Boosts raise all gold and XP by 1% each. A received hat shows in the hat
-menu, found, bought or not; a shop keeps selling a hat until you buy it there. The other
+accolades that count collectibles fill in only from items received. Received gold is added to
+your Skylander's own, in the shops too, and received XP to your next XP award. Boosts raise all gold and
+XP by 1% each. A received hat shows in the hat menu, found, bought or not; a shop keeps selling a hat until you buy it there. The other
 collectibles don't show in the game yet; Legendary Treasures count toward the Legendary Treasures goal.
 
 ## How does logic work?

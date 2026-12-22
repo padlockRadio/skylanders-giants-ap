@@ -55,8 +55,8 @@ int ItemCount(std::string_view name);
 bool RewardsPending();
 // The gold waiting, without taking it.
 int64_t GoldWaiting();
-// `where` names the award it went to, for the log.
-int64_t TakeGold(const char* where = "a gold pickup");
+// At most `most` of it. `where` names what it went to, for the log.
+int64_t TakeGold(const char* where = "a gold pickup", int64_t most = INT64_MAX);
 int64_t TakeXp();
 
 // Death Link Send: a death of `kind` ("figure" or "game_over") appended to <folder>\deaths_out.txt;

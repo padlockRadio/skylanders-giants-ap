@@ -62,6 +62,11 @@ class TestHats(unittest.TestCase):
         options, and no more variants unlocked than the checks are short of."""
         from itertools import product
         from ..items import soul_gem_item, legendary_treasure_item
+        from .. import SkylandersGiantsWorld
+        from ..data.levels import STORY
+        # Upgradesanity's Soul Gems of characters from Spyro's Adventure open an upgrade check instead.
+        with_pickup = {soul_gem_item(c.soul_gem) for c in STORY if c.soul_gem}
+        without_pickup = {n for n in SkylandersGiantsWorld.item_name_to_id if n.startswith("Soul Gem (")} - with_pickup
         labels = {": Soul Gem": "Soul Gem (", ": Legendary Treasure": "Legendary Treasure (",
                   ": Story Scroll": "Story Scroll (", ": Winged Sapphire": "Winged Sapphire (",
                   ": Luck-O-Tron Wheel": "Luck-O-Tron Wheel ("}
@@ -74,7 +79,7 @@ class TestHats(unittest.TestCase):
                 names = [i.name for i in multiworld.itempool]
                 for end, start in labels.items():
                     checks = [loc for loc in multiworld.get_locations(1) if loc.name.endswith(end)]
-                    items = [n for n in names if n.startswith(start)]
+                    items = [n for n in names if n.startswith(start) and n not in without_pickup]
                     self.assertEqual((len(items), len(set(items))), (len(checks), len(checks)), start)
                 self.assertLessEqual({soul_gem_item(c.soul_gem) for c in world.chapters if c.soul_gem}
                                      | {legendary_treasure_item(c.name) for c in world.chapters if c.legendary_treasures},
@@ -163,24 +168,33 @@ class TestUpgradeGating(unittest.TestCase):
 
     def _check(self, per_character: bool) -> None:
         from BaseClasses import CollectionState
-        from ..items import GLOBAL_UPGRADE, soul_gem_item, upgrade_item, upgrade_slots
+        from ..items import GLOBAL_UPGRADE, new_in_giants, soul_gem_item, upgrade_item, upgrade_slots
         multiworld = generate([{"upgradesanity": True, "upgrade_progression": int(per_character)}], 1)
         world = multiworld.worlds[1]
         base = CollectionState(multiworld)
         for f in world.pool_figures:
             base.collect(world.create_item(f.name), prevent_sweep=True)
-            if f.character and soul_gem_item(f.character) in world.item_name_to_id:
-                base.collect(world.create_item(soul_gem_item(f.character)), prevent_sweep=True)
         owners = world._upgrade_owners()
-        gem = next(o for o, fs in owners.items() if "Soul Gem Upgrade" in upgrade_slots(fs))
+        gem = next(o for o, fs in owners.items() if new_in_giants(fs))
         wow = next(o for o, fs in owners.items() if "Wow Pow" in upgrade_slots(fs))
         pool = [i.name for i in multiworld.itempool if i.player == 1]
-        for owner in (gem, wow):
+        self.assertNotEqual(gem, wow)
+        for owner in (gem, wow, "Spyro"):
             slots = upgrade_slots(owners[owner])
             item = upgrade_item(owner) if per_character else GLOBAL_UPGRADE
             self.assertEqual(pool.count(item), 7)
-            if "Soul Gem Upgrade" in slots:
-                self.assertTrue(multiworld.get_location(f"{owner}: Soul Gem Upgrade", 1).can_reach(base))
+            gem_item = soul_gem_item(owner)
+            self.assertEqual(pool.count(gem_item), 1)
+            loc = multiworld.get_location(f"{owner}: Soul Gem Upgrade", 1)
+            have = base.copy()
+            for _ in range(4):
+                have.collect(world.create_item(item), prevent_sweep=True)
+            self.assertFalse(loc.can_reach(have), "Soul Gem Upgrade without its item")
+            have.collect(world.create_item(gem_item), prevent_sweep=True)
+            self.assertTrue(loc.can_reach(have))
+            have = base.copy()
+            have.collect(world.create_item(gem_item), prevent_sweep=True)
+            self.assertFalse(loc.can_reach(have), "Soul Gem Upgrade before the basic ones")
             if "Wow Pow" in slots:
                 self.assertEqual(pool.count(f"Wow Pow ({owner})"), 1)
                 loc = multiworld.get_location(f"{owner}: Wow Pow", 1)
@@ -190,6 +204,8 @@ class TestUpgradeGating(unittest.TestCase):
                 self.assertFalse(loc.can_reach(have), "Wow Pow before the chain")
                 for _ in range(7):
                     have.collect(world.create_item(item), prevent_sweep=True)
+                self.assertFalse(loc.can_reach(have), "Wow Pow before the Soul Gem Upgrade")
+                have.collect(world.create_item(gem_item), prevent_sweep=True)
                 self.assertTrue(loc.can_reach(have))
             for need in range(1, 8):
                 loc = multiworld.get_location(f"{owner}: Upgrade {need}", 1)
@@ -202,6 +218,26 @@ class TestUpgradeGating(unittest.TestCase):
 
     def test_per_character(self) -> None:
         self._check(True)
+
+    def test_soul_gems_of_every_character(self) -> None:
+        """Characters from Spyro's Adventure: a Soul Gem item and an upgrade check, no pickup; the ids of
+        earlier seeds stay where they were."""
+        from ..items import ITEM_NAME_TO_ID, new_in_giants
+        from ..locations import LOCATION_NAME_TO_ID
+        for on in (True, False):
+            multiworld = generate([{"upgradesanity": on}], 1)
+            world = multiworld.worlds[1]
+            pool = [i.name for i in multiworld.itempool]
+            names = {loc.name for loc in multiworld.get_locations(1)}
+            for owner, figures in world._upgrade_owners().items():
+                expected = 1 if on or new_in_giants(figures) else 0
+                self.assertEqual(pool.count(f"Soul Gem ({owner})"), expected, owner)
+                self.assertEqual(f"{owner}: Soul Gem Upgrade" in names, on, owner)
+            self.assertEqual(world.fill_slot_data()["all_soul_gems"], int(on))
+        self.assertEqual((LOCATION_NAME_TO_ID["Spyro: Upgrade 5"], LOCATION_NAME_TO_ID["Spyro: Wow Pow"]),
+                         (2208100591, 2208100594))
+        for ids, first in ((LOCATION_NAME_TO_ID, "Bash: Soul Gem Upgrade"), (ITEM_NAME_TO_ID, "Soul Gem (Bash)")):
+            self.assertEqual(ids[first], max(ids.values()) - 31)
 
     def test_global(self) -> None:
         self._check(False)

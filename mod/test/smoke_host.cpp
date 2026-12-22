@@ -128,7 +128,8 @@ static int32_t Bind(uint32_t param, uint32_t stack, int32_t value) {
 
 // "Save - Get/Set Minion Save Val" reading (or with `set` writing) a figure's value `which`; what the
 // scripts get for `value`.
-static int32_t SaveVal(const std::string& which, int32_t value, bool set = false, const char* from = "input minion data") {
+static int32_t SaveVal(const std::string& which, int32_t value, bool set = false, const char* from = "input minion data",
+                       bool fixed = false) {
   static const uint32_t macro = Macro("Save - Get/Set Minion Save Val");
   static const uint32_t info = Variable("save param info", macro), set_param = Variable("set", macro),
                         val = Variable("val", macro), tag = Variable("tag data", macro);
@@ -138,7 +139,7 @@ static int32_t SaveVal(const std::string& which, int32_t value, bool set = false
   Put(info + 0x30, Stack(Structure(which)));
   g_events.parameter_bound(info);
   Bind(set_param, Stack(0, set), set);
-  if (set) return Bind(val, Stack(Variable("chosen hat")), value);
+  if (set) return Bind(val, fixed ? Stack(0, value) : Stack(Variable("chosen hat")), value);
   Bind(val, Stack(0, 0), 0);
   Store(Variable("value out"), value);
   return Store(val, value);
@@ -242,6 +243,7 @@ int main(int argc, char** argv) {
   EXPECT(ReserveGuest());
   Put(kIntTypeSlot, kIntType);
 
+  static int restarts = 0;  // times the portal menu was told the chapter starts over
   GiantsModHost host{};
   host.size = sizeof(host);
   host.api_version = GIANTS_MOD_API_VERSION;
@@ -255,6 +257,7 @@ int main(int argc, char** argv) {
   host.show_banner = Banner;
   host.portal_figure = Figure;
   host.portal_lock_changed = LockChanged;
+  host.portal_level_restarted = [] { ++restarts; };
   host.portal_figure_xp = FigureXp;
   GiantsModEvents events{};
   events.size = sizeof(events);
@@ -289,6 +292,26 @@ int main(int argc, char** argv) {
     pending = events.wants_awards() != 0;
   }
   EXPECT(pending);
+  g_events = events;
+  // Dylan's lost gold (play test 2026-12-22): shown on every reading, and still waiting after a shop closed
+  // without a purchase; the number for the screen is left as it is; a figure reset (a fixed 0) takes nothing.
+  EXPECT(SaveVal("pp_Money", 706) == 956);
+  EXPECT(Store(Variable("money value"), 956) == 956);
+  EXPECT(SaveVal("pp_Money", 706) == 956);
+  EXPECT(SaveVal("pp_Money", 0, true, "input minion data", true) == 0);
+  EXPECT(SaveVal("pp_Money", 706) == 956);
+  EXPECT(SaveVal("pp_Exp", 10) == 10);
+  EXPECT(SaveVal("pp_Money", 300, true) == 300);  // not right after its reading: not that reading's
+  EXPECT(SaveVal("pp_Money", 64900) == 65000);    // at most what a Skylander can carry
+  EXPECT(SaveVal("pp_Money", 64000, true) == 64000);  // bought for 1000: 100 are given
+  EXPECT(SaveVal("pp_Money", 1000) == 1150);
+  // A pickup reads the gold, so its own amount isn't raised as well; written back, the gold is given.
+  EXPECT(events.award_before(GIANTS_MOD_AWARD_GOLD, 25.0, 1.0, 1) == 25.0);
+  EXPECT(SaveVal("pp_Money", 1175, true) == 1175);
+  EXPECT(SaveVal("pp_Money", 1175) == 1175);
+  { std::ofstream(slot / "items.txt", std::ios::app) << "1\t2\tGold (250)\tFriend\tSomewhere\t0\n"; }
+  for (int i = 0; i < 40 && events.wants_awards() == 0; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(100));
+  // An award whose reading wasn't seen carries the gold itself.
   EXPECT(events.award_before(GIANTS_MOD_AWARD_GOLD, 25.0, 1.0, 1) == 275.0);
   EXPECT(events.award_before(GIANTS_MOD_AWARD_GOLD, 25.0, 1.0, 1) == 25.0);  // paid once
   bool banner = false;
@@ -306,7 +329,7 @@ int main(int argc, char** argv) {
   { std::ofstream(root / "user" / "Archipelago" / "session.txt")
         << "folder\tseed_2\nconnected\t1\nplayer\tMe\nslot\t1\nslot_data.hat_cap\t1\nslot_data.upgradesanity\t1\n"
         << "slot_data.upgrade_cap\t1\nslot_data.upgrade_progression\t0\nslot_data.chapter_unlocks\t1\nslot_data.shop_hats\t1\nslot_data.hats_without_item\t31;69\n"; }
-  for (int i = 0; i < 40 && SaveVal("pp_Hat", 84) != 0; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(100));
+  for (int i = 0; i < 40 && (SaveVal("pp_Hat", 84) != 0 || SaveVal("pp_Hat", 66) != 66); ++i) std::this_thread::sleep_for(std::chrono::milliseconds(100));
 
   // Hat Cap: a figure's hat (its id + 1) reads as none until the hat arrives; other values and writes
   // to the figure are left alone.
@@ -432,16 +455,27 @@ int main(int argc, char** argv) {
   // The chapter lock: with one Progressive Chapter Unlock, Flynn's "yes" to Chapter 3 (two finished)
   // becomes a "no"; the dialogue's own answer, other dialogues and an open chapter are left alone.
   g_level = "Level_Hub_2_Stage_1";
-  const uint32_t yes_no = Macro("Cutscene - Add Scene - Dialogue Yes/No"), dialogue = Variable("dialogue accepted"),
-                 copied = Variable("dialogue accepted"), completed = Structure("Levels_Completed");
+  const uint32_t yes_no = Macro("Cutscene - Add Scene - Dialogue Yes/No"), dialogue = Structure("dialogue accepted"),
+                 copied = Structure("dialogue accepted"), talk = Structure("dialogue accepted"),
+                 last_answer = Structure("Dialogue Last YesNo Accepted"), completed = Structure("Levels_Completed");
+  // As in the running game: members of cloned structures, named at +8 with their type at +0x1C.
+  for (const uint32_t v : {dialogue, copied, talk, last_answer}) Put(v + 0x1C, kIntType);
   Put(completed + 0x1C, 6);
   const auto Answer = [&](const char* question, int32_t yes) {
     const uint32_t param = Variable("yes/no question string", yes_no);
     Put(param + 0x30, Stack(Structure(question)));
     g_events.parameter_bound(param);
+    // Other talks store theirs too, before the answer and between the answer and its copy.
+    EXPECT(Store(talk, 0) == 0);
+    EXPECT(Store(talk, 1) == 1);
     EXPECT(Store(dialogue, 0) == 0);
-    if (yes) EXPECT(Store(dialogue, yes) == yes);
-    return Store(copied, yes);
+    EXPECT(Store(copied, 0) == 0);
+    EXPECT(Store(last_answer, yes) == yes);
+    if (yes) EXPECT(Store(dialogue, yes) == yes);  // the dialogue's own answer stays
+    EXPECT(Store(talk, 0) == 0);
+    const int32_t left = Store(copied, yes);
+    EXPECT(Store(talk, 1) == 1);  // answered: talks after it are left alone
+    return left;
   };
   EXPECT(Answer("Flynn_YES/NO_string", 1) == 1);  // the chapters finished not known yet
   EXPECT(Store(completed, 2) == 2);
@@ -464,6 +498,45 @@ int main(int argc, char** argv) {
   EXPECT(g_banners.back() == "Cutthroat Carnival is locked: needs a Progressive Chapter Unlock");
   EXPECT(Store(completed, 16) == 16);
   EXPECT(Answer("Flynn_YES/NO_string", 1) == 1);
+
+  // Every chapter Flynn offers, with the two unlocks of this seed: Chapters 4 to 16 stay locked.
+  for (int finished = 3; finished <= 15; ++finished) {
+    EXPECT(Store(completed, finished) == finished);
+    EXPECT(Answer("Flynn_YES/NO_string", 1) == 0);
+    EXPECT(g_banners.back().find(" is locked: needs ") != std::string::npos);
+  }
+
+  // The shop's rows as its level file lays them out: "return cost", then the two checks for the padlock, which
+  // skip 3 and 1 script steps on a "no". A locked row skips none; the next open one has its numbers back.
+  const uint32_t row = New(0x700), picture = row + 0x48, icon = row + 0x594;
+  Put(row + 0x1C, Text("return cost"));
+  for (const uint32_t check : {picture, icon}) {
+    Put(check, 0x820DF318u);
+    Put(check + 0x1C, row);
+  }
+  Put(picture + 0x18, 0x00090003u);
+  Put(icon + 0x18, 0x00010001u);
+  const auto Padlock = [&] { return Get(picture + 0x18) == 0x00090000u && Get(icon + 0x18) == 0x00010000u; };
+  const auto NoPadlock = [&] { return Get(picture + 0x18) == 0x00090003u && Get(icon + 0x18) == 0x00010001u; };
+  g_ninjini = true;
+  std::this_thread::sleep_for(std::chrono::milliseconds(1100));
+  EXPECT(Store(row, 700) == 99999);
+  EXPECT(Padlock());
+  EXPECT(Store(Variable("use cost"), -1) == -1);  // "Unavailable", stored by the padlock's steps
+  EXPECT(Store(row, 500) == 500);
+  EXPECT(NoPadlock());
+  EXPECT(Store(row, 5000) == 99999);
+  EXPECT(Padlock());
+  EXPECT(Store(row, 99999) == 99999);  // rounded: still the same row
+  EXPECT(Padlock());
+  // Not the shop's checks: nothing there is changed, the price alone locks.
+  EXPECT(Store(row, 500) == 500);
+  Put(icon, 0x820DF390u);
+  EXPECT(Store(row, 700) == 99999);
+  EXPECT(Get(picture + 0x18) == 0x00090003u);
+  EXPECT(Get(icon + 0x18) == 0x00010001u);
+  Put(icon, 0x820DF318u);
+  g_ninjini = false;
 
   // Upgrades Ninjini already owns: a check for each open tier only; the others once their item arrives.
   g_ninjini = true;
@@ -491,6 +564,17 @@ int main(int argc, char** argv) {
   EXPECT(Store(Variable("use cost"), 4000) == 4000);
   EXPECT(Store(Variable("upgrade 3 purchased"), 1) == 0);
   EXPECT(Store(Variable("use cost"), 900) == 99999);
+  // His Earth Pound in this seed, whose slot data is as 0.0.18 made it: its normal price, no padlock. His Wow
+  // Pow, Fireslam, then waits for its own item only.
+  EXPECT(Store(row, 5000) == 99999);
+  EXPECT(Padlock());
+  EXPECT(Store(row, 4000) == 4000);
+  EXPECT(NoPadlock());
+  { std::ofstream(capped / "items.txt", std::ios::app) << "5\t2\tWow Pow (Spyro)\tFriend\tSomewhere\t1\n"; }
+  for (int i = 0; i < 40 && Store(row, 5000) != 5000; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(100));
+  EXPECT(Store(row, 5000) == 5000);
+  EXPECT(NoPadlock());
+  EXPECT(Store(row, 900) == 99999);
   EXPECT(events.figure_stat_locked(16, 0x1801, GIANTS_MOD_STAT_UPGRADE, 8) == 0);
   EXPECT(events.figure_stat_locked(16, 0x1801, GIANTS_MOD_STAT_UPGRADE, 3) != 0);
   g_spyro = false;
@@ -523,7 +607,7 @@ int main(int argc, char** argv) {
   { std::ofstream(old_seed / "pickups.txt") << "Level_201\t15\tRumbletown: Hat 2\n"; }
   { std::ofstream(root / "user" / "Archipelago" / "session.txt")
         << "folder\tseed_3\nconnected\t1\nplayer\tMe\nslot\t1\nslot_data.hat_cap\t1\nslot_data.level_cap\t1\nslot_data.chapter_unlocks\t2\n"; }
-  for (int i = 0; i < 40 && SaveVal("pp_Hat", 27) != 0; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(100));
+  for (int i = 0; i < 40 && (SaveVal("pp_Hat", 27) != 0 || SaveVal("pp_Hat", 22) != 0 || SaveVal("pp_Hat", 66) != 66); ++i) std::this_thread::sleep_for(std::chrono::milliseconds(100));
   g_level = "Level_214_Tutotial_2";
   EXPECT(SaveVal("pp_Hat", 22) == 0);
   Collection("Hat Collectable", 1, 21, "store item def");
@@ -578,6 +662,9 @@ int main(int argc, char** argv) {
   // That seed, from before 0.0.22 and without Upgradesanity, has no upgrade lock, whatever its cap says.
   std::this_thread::sleep_for(std::chrono::milliseconds(1100));
   EXPECT(Store(Variable("use cost"), 500) == 500);
+  EXPECT(NoPadlock());  // the last row of the slot before was locked
+  EXPECT(Store(row, 700) == 700);
+  EXPECT(NoPadlock());
   EXPECT(Store(Variable("upgrade 2 purchased"), 1) == 1);
   EXPECT(!Locked(GIANTS_MOD_STAT_UPGRADE, 2));
 
@@ -611,6 +698,39 @@ int main(int argc, char** argv) {
   EXPECT(Store(Variable("upgrade 8 purchased"), 1) == 1);
   EXPECT(ReadAll(plain / "checks.txt").find("Upgrade") == std::string::npos);
   EXPECT(ReadAll(plain / "checks.txt").find("Wow Pow") == std::string::npos);
+
+  // A chapter restart, with or without a Skylander down: the portal menu is told each time, so everyone is back.
+  EXPECT(restarts == 0);
+  events.macro_used(Macro("Portal - Restart Chapter Confirm"));
+  EXPECT(restarts == 1);
+  events.macro_used(Macro("Minion - Kill Minion"));
+  EXPECT(restarts == 1);
+  events.macro_used(Macro("Portal - Restart Chapter Confirm"));
+  EXPECT(restarts == 2);
+
+  // A seed from 0.0.23 on with Upgradesanity: Spyro's Soul Gem is an item too, and Earth Pound a check.
+  const fs::path gems = root / "user" / "Archipelago" / "seed_5";
+  fs::create_directories(gems);
+  { std::ofstream(gems / "items.txt") << "0\t1\tGold (100)\tFriend\tSomewhere\t0\n"; }
+  { std::ofstream(root / "user" / "Archipelago" / "session.txt")
+        << "folder\tseed_5\nconnected\t1\nplayer\tMe\nslot\t1\nslot_data.upgradesanity\t1\nslot_data.upgrade_cap\t1\n"
+        << "slot_data.upgrade_progression\t0\nslot_data.progressive_upgrades\t1\nslot_data.all_soul_gems\t1\n"; }
+  g_ninjini = false;
+  g_spyro = true;
+  std::this_thread::sleep_for(std::chrono::milliseconds(2000));
+  EXPECT(Store(row, 4000) == 99999);
+  EXPECT(Padlock());
+  EXPECT(events.figure_stat_locked(16, 0x1801, GIANTS_MOD_STAT_UPGRADE, 8) != 0);
+  EXPECT(Store(Variable("upgrade 8 purchased"), 1) == 0);
+  EXPECT(ReadAll(gems / "checks.txt").find("Spyro: Soul Gem Upgrade") == std::string::npos);
+  { std::ofstream(gems / "items.txt", std::ios::app) << "1\t2\tSoul Gem (Spyro)\tFriend\tSomewhere\t1\n"; }
+  for (int i = 0; i < 40 && Store(row, 4000) != 4000; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(100));
+  EXPECT(Store(row, 4000) == 4000);
+  EXPECT(NoPadlock());
+  EXPECT(events.figure_stat_locked(16, 0x1801, GIANTS_MOD_STAT_UPGRADE, 8) == 0);
+  EXPECT(Store(Variable("upgrade 8 purchased"), 1) == 1);
+  EXPECT(ReadAll(gems / "checks.txt").find("Spyro: Soul Gem Upgrade") != std::string::npos);
+  g_spyro = false;
 
   events.shutdown();
   // A game from before the padlocks: the mod loads and leaves the field it doesn't have alone.
