@@ -51,6 +51,12 @@ def build(test_build: bool, logs: Path) -> Path:
     return next(out.glob("*.apworld"))
 
 
+def show(r: dict) -> dict:
+    """One result's line, as soon as it is known."""
+    print(f"{r['result'].upper():8}{r['test']}: {r['note']}" + (f" ({r['seconds']} s)" if "seconds" in r else ""), flush=True)
+    return r
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--only", default="")
@@ -105,7 +111,7 @@ def main() -> int:
         for number, t in enumerate(chosen):
             step = t.__name__
             if t.needs_test_build and not options.test_build:
-                results.append({"test": t.__name__, "result": "skipped", "note": "needs --test-build"})
+                results.append(show({"test": t.__name__, "result": "skipped", "note": "needs --test-build"}))
                 continue
             start = time.time()
             with ThreadPoolExecutor(1) as pool:
@@ -119,12 +125,13 @@ def main() -> int:
                     (logs / f"{t.__name__}.txt").write_text(traceback.format_exc(), encoding="utf-8")
                     if game.running():
                         shutil.copyfile(game.shot("failure"), logs / f"{t.__name__}.png")
-                results.append({"test": t.__name__, "result": result, "note": note, "seconds": round(time.time() - start)})
+                results.append(show({"test": t.__name__, "result": result, "note": note,
+                                     "seconds": round(time.time() - start)}))
             if not game.running():
                 raise RuntimeError(f"the game ended by itself (code {game.process.returncode})")
     except Exception as e:
         (logs / "cycle.txt").write_text(traceback.format_exc(), encoding="utf-8")
-        results.append({"test": step, "result": "fail", "note": f"{type(e).__name__}: {e}"})
+        results.append(show({"test": step, "result": "fail", "note": f"{type(e).__name__}: {e}"}))
     finally:
         for program in reversed(programs):
             if isinstance(program, Play) and program.running():
@@ -138,8 +145,6 @@ def main() -> int:
     (logs / "results.json").write_text(json.dumps({
         "apworld": apworld.name if "apworld" in dir() else None, "test_build": options.test_build,
         "seconds": round(time.time() - began), "results": results}, indent=1), encoding="utf-8")
-    for r in results:
-        print(f"{r['result'].upper():8}{r['test']}: {r['note']}" + (f" ({r['seconds']} s)" if "seconds" in r else ""))
     failed = sum(r["result"] == "fail" for r in results)
     print(f"{len(results) - failed} of {len(results)} without a failure in {time.time() - began:.0f} s; logs in {logs}")
     return 1 if failed else 0
