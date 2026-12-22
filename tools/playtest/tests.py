@@ -87,28 +87,6 @@ def chapter_unlocked(g: Play, server: Program) -> str:
 
 
 @test()
-def heroic_challenge(g: Play, server: Program) -> str:
-    """A challenge entered through Cali and won sends its check. Its counter is set to the target, so this
-    says nothing about playing the challenge itself."""
-    g.walk((23, 18), (10, 17), near=1.5)
-    g.tap("y", 1.5)
-    start = g.size()
-    for _ in range(12):
-        g.tap("a", 1.5)
-        if "Where: Challenge" in g.since(start):
-            break
-    g.wait(r"Where: Challenge_Level_003", 30, start)
-    for _ in range(10):  # its introduction
-        g.tap("a", 0.8)
-    line = len(server.lines)
-    start = g.size()
-    g.put("Chompies killed", 6)
-    g.wait(r"Heroic Challenge: .* won", 20, start)
-    server.wait_line(r"Heroic Challenge: Where Art Thou, Paintings\?", 10, line)
-    return "Where Art Thou, Paintings? won, and the server has its check"
-
-
-@test()
 def hat_box_stays(g: Play, server: Program) -> str:
     """A hat that arrived before its box was opened doesn't take the box away: it is still a check. This is
     the mod's answer when the box asks; nobody walks there to see or open it."""
@@ -206,3 +184,26 @@ def collection_achievements(g: Play, server: Program) -> str:
     g.received("Soul Gem (Jet-Vac)")
     expect(sent("Seeker Adept") and sent("Soul Surfer"), "not sent with the last item there")
     return "both sent with the last item they count"
+
+
+@test()
+def heroic_challenge(g: Play, server: Program) -> str:
+    """A challenge entered through Cali and won sends its check. Its counter is set to the target, so this
+    says nothing about playing the challenge itself. Last: the jump out of a challenge leaves the game in its
+    challenge mode, and the next chapter then starts without the player."""
+    g.walk((23, 18), (10, 17), near=1.5)
+    g.tap("y", 1.5)
+    start = g.size()
+    for _ in range(12):
+        g.tap("a", 1.5)
+        if "Where: Challenge" in g.since(start):
+            break
+    g.wait(r"Where: Challenge_Level_003", 30, start)
+    for _ in range(10):  # its introduction
+        g.tap("a", 0.8)
+    line = len(server.lines)
+    start = g.size()
+    g.put("Chompies killed", 6)
+    g.wait(r"Heroic Challenge: .* won", 20, start)
+    server.wait_line(r"Heroic Challenge: Where Art Thou, Paintings\?", 10, line)
+    return "Where Art Thou, Paintings? won, and the server has its check"

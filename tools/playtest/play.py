@@ -261,7 +261,14 @@ class Play(Game):
 
     def to_flynn(self) -> None:
         """From where the ship's first deck starts, up the left stairs and over the upper deck to the wheel."""
-        self.walk((20, 22), (16, 24), (15, 27.3))
+        for tries in range(4):  # the foot of the stairs is easily passed on the wrong side
+            try:
+                self.walk((20, 22), (15, 22.5))
+                self.walk((15, 27.3))
+                break
+            except Timeout:
+                if tries == 3:
+                    raise
         for _ in range(14):  # up the stairs: the rails do the rest
             self.push(-0.4, 1)
             if self.position()[1] > 4.6:
@@ -325,8 +332,7 @@ class Play(Game):
             self.tap("y", 0.8)
             self.do("tap a")
             time.sleep(1.2)
-            if "locked in the shop" in self.since(start):
-                time.sleep(1)
+            if hud.upgrade_list(self.shot("shop")):  # the mod logs a locked upgrade only the first time
                 return self.since(start)
             self.do("stick 0 1 150")
         raise Timeout("Persephone's list of upgrades didn't open")

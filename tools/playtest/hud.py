@@ -47,6 +47,13 @@ def glyphs(picture: Path) -> list[list[str]]:
     return out
 
 
+def upgrade_list(picture: Path) -> bool:
+    """Whether Persephone's list of upgrades is open: its green A and red B side by side below."""
+    image = Image.open(picture).convert("RGB")
+    (r, g, b), (r2, g2, b2) = image.getpixel((376, 472)), image.getpixel((502, 472))
+    return g > 80 and g > 2 * r and g > 2 * b and r2 > 80 and r2 > 4 * g2 and r2 > 4 * b2
+
+
 def unlike(a: list[str], b: list[str]) -> float:
     """The share of the ink that isn't in both, at the best fit within a pixel."""
     def ink(g: list[str]) -> set[tuple[int, int]]:
