@@ -531,7 +531,8 @@ void CollectionValueStored(uint8_t* base, uint32_t cell, uint32_t type, uint32_t
   // "collected" there, a checked pickup gave Achievement: Hint Scholar after one Story Scroll and a hat
   // before its item came (before 0.0.12). So only the pickup itself is told, in its own level, and stays
   // away on a replay (0.0.19); elsewhere only a hat whose item arrived is "collected".
-  if (std::exchange(g_pickup_asks, false) && FoundHere(pending.kind)) {
+  const bool pickup_asks = std::exchange(g_pickup_asks, false);
+  if (pickup_asks && FoundHere(pending.kind)) {
     if (pending.kind == kHat) g_hat_id_known = g_hat_id_shop = false;
     StoreBE<uint32_t>(base + cell, 1u);
     // The next save write is this answer's own.
@@ -539,6 +540,11 @@ void CollectionValueStored(uint8_t* base, uint32_t cell, uint32_t type, uint32_t
     return;
   }
   if (pending.kind != kHat) return;
+  if (pickup_asks) {
+    // A box not opened yet stays, also when its hat's item arrived first: opening it is still a check (0.0.20).
+    g_hat_id_known = g_hat_id_shop = false;
+    return;
+  }
   std::string location;
   const bool received = HatReceived(location);
   g_hat_id_known = g_hat_id_shop = false;  // an id answers one question: the next hat binds its own

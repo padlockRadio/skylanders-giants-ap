@@ -120,7 +120,8 @@ class Upgradesanity(Toggle):
     (either path), the Soul Gem Upgrade (characters new in Giants) and Wow Pow (Series 2 figures).
     The shop sells Upgrade 1-7 only once that many Progressive Upgrade items arrived (a locked tier
     costs 99999 gold). The Soul Gem Upgrade and Wow Pow are separate items: Soul Gem (character)
-    opens the Soul Gem Upgrade, Wow Pow (character) opens Wow Pow. An upgrade a figure
+    opens the Soul Gem Upgrade, Wow Pow (character) opens Wow Pow. Characters from Spyro's Adventure have no
+    Soul Gem in Giants, so their Soul Gem Upgrade is left to the game. An upgrade a figure
     already owns sends its check once its item has arrived, the next time the figure is played."""
     display_name = "Upgradesanity"
 

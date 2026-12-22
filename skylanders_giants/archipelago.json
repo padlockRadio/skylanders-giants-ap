@@ -1,6 +1,6 @@
 {
   "game": "Skylanders Giants",
-  "world_version": "0.0.19",
-  "minimum_ap_version": "0.6.9",
+  "world_version": "0.0.20",
+  "minimum_ap_version": "0.6.8",
   "authors": ["padlockRadio"]
 }

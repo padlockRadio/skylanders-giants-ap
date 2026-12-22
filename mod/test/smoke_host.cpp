@@ -187,11 +187,18 @@ static void Banner(const GiantsModTextPart* parts, uint32_t count) {
   for (uint32_t i = 0; i < count; ++i) s += parts[i].text;
   g_banners.push_back(s);
 }
-// Ninjini in slot 0 once asked for (toy 109, variant 0x1206), else an empty portal.
-static bool g_ninjini = false;
+// Ninjini in slot 0 once asked for (toy 109, variant 0x1206), or Spyro (Series 2: toy 16, variant 0x1801), else
+// an empty portal.
+static bool g_ninjini = false, g_spyro = false;
 static int Figure(int slot, uint8_t* data) {
-  if (!g_ninjini || slot != 0) return 0;
+  if (!(g_ninjini || g_spyro) || slot != 0) return 0;
   std::memset(data, 0, 1024);
+  if (g_spyro) {
+    data[0x10] = 16;
+    data[0x1C] = 0x01;
+    data[0x1D] = 0x18;
+    return 1;
+  }
   data[0x10] = 109;
   data[0x1C] = 0x06;
   data[0x1D] = 0x12;
@@ -381,6 +388,15 @@ int main(int argc, char** argv) {
   EXPECT(BoxAsks(83) == -1);
   g_level = "Level_213_Tutotial";
 
+  // A hat whose item arrived before its box was opened (the Turban, 65): the hat menu has it, and the box stays
+  // until it is opened, for its check.
+  EXPECT(Collection("Hat Collectable", -1, 65) == 1);
+  EXPECT(BoxAsks(65) == -1);
+  EXPECT(Checks().find("Time of the Giants: Hat 2") == std::string::npos);
+  Collection("Hat Collectable", 1, 65);
+  EXPECT(Checks().find("Time of the Giants: Hat 2") != std::string::npos);
+  EXPECT(BoxAsks(65) == 1);
+
   // A Winged Sapphire: a check, and its "You found a Charm" left out; a Legendary Treasure's stays.
   const uint32_t charm_report = Macro("UI - Theatrical Report - Charm - Create");
   Collection("Fairy Token", 1);
@@ -466,6 +482,21 @@ int main(int argc, char** argv) {
   }
   EXPECT(Checks().find("Ninjini: Upgrade 2") != std::string::npos);
   EXPECT(Checks().find("Ninjini: Upgrade 3") == std::string::npos);
+
+  // Spyro, who has no Soul Gem in Giants: that upgrade is the game's own business, sold and kept on; his
+  // other tiers are held as everyone's.
+  g_spyro = true;
+  std::this_thread::sleep_for(std::chrono::milliseconds(1100));
+  EXPECT(Store(Variable("upgrade 8 purchased"), 1) == 1);
+  EXPECT(Store(Variable("use cost"), 4000) == 4000);
+  EXPECT(Store(Variable("upgrade 3 purchased"), 1) == 0);
+  EXPECT(Store(Variable("use cost"), 900) == 99999);
+  EXPECT(events.figure_stat_locked(16, 0x1801, GIANTS_MOD_STAT_UPGRADE, 8) == 0);
+  EXPECT(events.figure_stat_locked(16, 0x1801, GIANTS_MOD_STAT_UPGRADE, 3) != 0);
+  g_spyro = false;
+  std::this_thread::sleep_for(std::chrono::milliseconds(1100));
+  EXPECT(Store(Variable("upgrade 8 purchased"), 1) == 0);  // Ninjini's still waits for her gem
+  EXPECT(Store(Variable("use cost"), 4000) == 99999);
 
   // Without a level cap a figure's XP is its own, and awards run.
   const uint32_t award_xp = Macro("Game - Award Experience");

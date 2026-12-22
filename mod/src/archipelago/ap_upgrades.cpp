@@ -166,8 +166,9 @@ std::string Owner() {
 // upgrade once "Soul Gem (<character>)" arrived (the game itself also asks for the gem).
 bool TierOpen(const std::string& owner, int tier) {
   // The Soul Gem upgrade: its Soul Gem item (play test 2026-12-18: the gem picked up in its level let
-  // the game sell Ninjini's before "Soul Gem (Ninjini)" arrived).
-  if (tier == kSoulGemTier) return owner.empty() || HasItem("Soul Gem (" + owner + ")");
+  // the game sell Ninjini's before "Soul Gem (Ninjini)" arrived). A character from Spyro's Adventure has
+  // no gem in Giants, so no item and no check: the game decides (0.0.20).
+  if (tier == kSoulGemTier) return owner.empty() || !LocationId(owner + ": Soul Gem Upgrade") || HasItem("Soul Gem (" + owner + ")");
   if (tier == kWowPowTier) return owner.empty() || HasItem("Wow Pow (" + owner + ")");
   const bool per_character = PerCharacter();
   if (per_character && owner.empty()) return true;  // whose chain isn't known: the game decides

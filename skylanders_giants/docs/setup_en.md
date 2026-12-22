@@ -1,6 +1,6 @@
 # Skylanders Giants Setup Guide
 
-Version 0.0.19 has the Skylanders Giants Client and the game's side of the link. It is a test
+Version 0.0.20 has the Skylanders Giants Client and the game's side of the link. It is a test
 version: what the game reports as checks is still being confirmed in play (see "What counts" below).
 
 ## Requirements
@@ -10,7 +10,7 @@ version: what the game reports as checks is still being confirmed in play (see "
   code mods), built as its README describes. The Archipelago part is not built into the game: it is
   `archipelago.dll`, which comes inside the APWorld and which the client puts into the game's `mods`
   folder for you.
-- [Archipelago](https://github.com/ArchipelagoMW/Archipelago/releases) 0.6.9 or newer.
+- [Archipelago](https://github.com/ArchipelagoMW/Archipelago/releases) 0.6.8 or newer.
 
 ## Generating a seed
 
@@ -42,13 +42,18 @@ in the client shows where it is.
 - The goal is sent by itself: when you finish the last chapter (Kaos), or when you have the
   Legendary Treasures the seed asks for.
 - A Soul Gem, hat box or other collectible you already found doesn't appear again when you replay its
-  level.
+  level. A hat box stays until you open it, also when its hat arrived first.
 
 ## What counts so far
 
 Confirmed in play: finishing a chapter, its Soul Gem, Legendary Treasure, Story Scroll, Winged
-Sapphire and hats, and achievements (Achievementsanity). Chests, Luck-O-Tron wheels (one per
-story chapter) and the hats sold in shops are recorded but not yet confirmed. The level cap is in the game but not yet confirmed in play: a figure above it plays at the cap and
-keeps its own XP. Skystones,
-Heroic Challenges, Brock's Arena and upgrades aren't reported by the game, so they aren't options. Elemental gates and Feats of Strength are always in logic.
+Sapphire, Luck-O-Tron wheel, treasure chests and hat boxes, and achievements. Achievements and chests
+are also checks without Achievementsanity and Chestsanity when the seed needs the room.
+
+In the game but not yet confirmed in play: the hats sold in shops, the chapter lock, collectibles staying
+away on a replay, and Persephone's shop with Upgradesanity (a tier whose item hasn't arrived costs 99999
+gold). A figure above the level cap plays at the cap and keeps its own XP.
+
+Skystones, Heroic Challenges and Brock's Arena aren't reported by the game, so they aren't options.
+Elemental gates and Feats of Strength are always in logic.
 
