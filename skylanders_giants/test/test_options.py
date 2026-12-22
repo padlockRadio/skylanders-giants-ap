@@ -298,3 +298,34 @@ class TestPickupNeeds(unittest.TestCase):
                 for need in needs:
                     for n in need:
                         self.assertIn(n, set(c.zones) | {"Giant"}, f"{chapter} {kind}")
+
+
+class TestAdventurePacks(unittest.TestCase):
+    def test_everything_in_a_pack_is_in_logic_with_its_figure(self) -> None:
+        """Completing an adventure pack and all it holds are checks for any item, reached with the pack's
+        figure, a Giant and the elements of its gates; without its figure in the pool the pack is left out."""
+        from BaseClasses import CollectionState, LocationProgressType
+        from ..data.levels import PACKS
+        from ..locations import chapter_locations
+        for pool in ("all_compatible", "giants_releases"):
+            multiworld = generate([{"figure_pool": pool, "chestsanity": True}], 1)
+            world = multiworld.worlds[1]
+            items = [i.name for i in multiworld.itempool]
+            for pack in PACKS:
+                expected = {n for kind, names in chapter_locations(pack).items() if kind != "skystones" for n in names}
+                locations = [loc for loc in multiworld.get_locations(1) if loc.name.startswith(pack.name + ": ")]
+                if pool == "giants_releases":
+                    self.assertEqual((items.count(pack.name), locations), (0, []))
+                    continue
+                self.assertEqual(items.count(pack.name), 1)
+                self.assertEqual({loc.name for loc in locations}, expected)
+                have = CollectionState(multiworld)
+                for f in world.pool_figures:
+                    if f.kind == "skylander" and (f.giant or f.element in pack.zones):
+                        have.collect(world.create_item(f.name), prevent_sweep=True)
+                for loc in locations:
+                    self.assertNotEqual(loc.progress_type, LocationProgressType.EXCLUDED)
+                    self.assertFalse(loc.can_reach(have), loc.name)
+                have.collect(world.create_item(pack.name), prevent_sweep=True)
+                for loc in locations:
+                    self.assertTrue(loc.can_reach(have), loc.name)
