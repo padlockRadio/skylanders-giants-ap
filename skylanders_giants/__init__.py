@@ -87,6 +87,10 @@ class SkylandersGiantsWorld(World):
                 if option.value != off:
                     logging.warning(f"{self.player_name}: {name} isn't in GiantsRecomp yet; turned off.")
                     option.value = off
+        # A chain per character is 7 items each, over 300 in all: only Upgradesanity's checks make room for
+        # them. Without it every seed has the one chain for everyone (0.0.22).
+        if not o.upgradesanity:
+            o.upgrade_progression.value = o.upgrade_progression.option_progressive_upgrades
         all_compatible = o.figure_pool == o.figure_pool.option_all_compatible
         self.pool_figures = [
             f for f in FIGURES
@@ -341,8 +345,8 @@ class SkylandersGiantsWorld(World):
                 where, rule = hub, Has(LEVEL_CAP_ITEM, LEVEL_CAP_ITEMS) if o.level_cap else None
             elif a.kind == "upgrades":
                 if o.upgradesanity:
-                    continue  # every tier of one Skylander may not all be in the pool
-                where, rule = hub, None
+                    continue  # each upgrade is a check of its own
+                where, rule = hub, Has(GLOBAL_UPGRADE, MAX_TIERS)
             else:  # late: on the Dread-Yacht once the story is through
                 where, rule = hub, self._story_progress(16)
             location = self._add(where, name, rule)
@@ -386,6 +390,8 @@ class SkylandersGiantsWorld(World):
         kind = classification(name, legendary_goal)
         if self.options.upgradesanity and name.startswith("Soul Gem ("):
             kind = ItemClassification.progression  # a Soul Gem Upgrade location asks for it
+        if name == GLOBAL_UPGRADE and not self.options.upgradesanity and not self.options.achievementsanity:
+            kind = ItemClassification.useful  # opens the shop's tiers, but no check asks for one
         return SkylandersGiantsItem(name, kind, ITEM_NAME_TO_ID[name], self.player)
 
     def get_filler_item_name(self) -> str:
@@ -426,13 +432,14 @@ class SkylandersGiantsWorld(World):
         required += [PROGRESSIVE_CHAPTER] * (len(STORY) - FREE_CHAPTERS)
         if o.level_cap:
             required += [LEVEL_CAP_ITEM] * LEVEL_CAP_ITEMS
+        # The shop is gated by these in every seed (0.0.22), so all of them go in; Upgradesanity only makes
+        # the upgrades checks, and adds the Wow Pow items that open theirs.
+        if o.upgrade_progression == o.upgrade_progression.option_progressive_upgrades:
+            required += [GLOBAL_UPGRADE] * MAX_TIERS
+        else:
+            for owner in self._upgrade_owners():
+                required += [upgrade_item(owner)] * MAX_TIERS
         if o.upgradesanity:
-            # The shop is gated by these (an upgrade's location needs its tier), so all of them go in.
-            if o.upgrade_progression == o.upgrade_progression.option_progressive_upgrades:
-                required += [GLOBAL_UPGRADE] * MAX_TIERS
-            else:
-                for owner, figures in self._upgrade_owners().items():
-                    required += [upgrade_item(owner)] * MAX_TIERS
             required += [wow_pow_item(owner) for owner, figures in self._upgrade_owners().items()
                          if "Wow Pow" in upgrade_slots(figures)]
         required += [hat_item(c.name, k) for c in self.chapters for k in range(1, c.hats + 1)]
@@ -465,6 +472,9 @@ class SkylandersGiantsWorld(World):
             # The mod's chapter lock: Chapter k needs k - this many unlocks. 1 in seeds before 0.0.21, whose
             # logic had Chapter 2 locked too.
             "chapter_unlocks": FREE_CHAPTERS,
+            # The mod's shop lock and Upgrade Cap without Upgradesanity. Seeds before 0.0.22 lack it: there
+            # Upgradesanity is what turns them on.
+            "progressive_upgrades": 1,
             # Paint-only variants are no items: the game counts each as its base figure.
             "paint_only_base": PAINT_ONLY_BASE,
             "pool_figures": [f.name for f in self.pool_figures],

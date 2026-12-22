@@ -1,5 +1,5 @@
-// Upgradesanity (0.0.13): Persephone's upgrade shop sells a tier only once its Progressive Upgrade
-// items arrived, and each upgrade a figure owns is the check "<character>: Upgrade k" ("Soul Gem
+// Persephone's upgrade shop sells a tier only once its Progressive Upgrade items arrived (every seed from
+// 0.0.22 on; before, with Upgradesanity). With Upgradesanity each upgrade a figure owns is the check "<character>: Upgrade k" ("Soul Gem
 // Upgrade", "Wow Pow").
 
 #pragma once

@@ -19,6 +19,13 @@ With Hat Cap, Skylanders can only wear hats you've received: a Skylander that jo
 haven't received has it taken off. The figure itself keeps its hat, which shows again once received.
 That goes for the hats the shops sell as well: buying one is its check, wearing it needs its item.
 
+Upgrades are locked in every seed: Persephone sells Upgrade 1-7 (four basic, then three of the chosen path)
+only once that many Progressive Upgrade items arrived, and the Soul Gem Upgrade once its Soul Gem item
+arrived. A locked one costs 99999 gold. With Upgrade Cap, the ones a figure already owns are off until then.
+With Upgradesanity, Upgrade Progression can give each character its own chain, and Wow Pows have items of
+their own. Without it there is one chain of 7 for every figure, since no other checks have room for more,
+and Wow Pows are left to the game. In seeds made before 0.0.22 without Upgradesanity, no upgrade is locked.
+
 ## What is the goal?
 
 Beat Kaos in Chapter 16, Bringing Order to Chaos!, with enough Skylanders found, or collect a set
@@ -30,15 +37,15 @@ Always: finishing each chapter, Soul Gems, Legendary Treasures, story scrolls, W
 Luck-O-Tron wheels, all 41 hats found in hat boxes (three in Chapter 1, two in every other chapter) and
 the 44 hats sold in shops (Hatterson's and Auric's on the Dread-Yacht, Auric's in Chapters 2-16). The two
 kinds are separate: buying a hat never sends a hat box's check. As options:
-treasure chests and the game's 45 achievements (the ones that take skill, luck or a long grind only
-ever hold filler).
+treasure chests, the game's 45 achievements (the ones that take skill, luck or a long grind only
+ever hold filler) and, with Upgradesanity, the upgrades each character first owns.
 
-Not yet, because the game can't report them: Skystones players, Heroic Challenges, Brock's Arena
-challenges and upgrades bought from Persephone.
+Not yet, because the game can't report them: Skystones players, Heroic Challenges and Brock's Arena
+challenges.
 
 ## Which items can be in other worlds?
 
-Figures, chapter unlocks, Level Cap Increases, and every chapter's collectibles: Soul Gems, Legendary
+Figures, chapter unlocks, Progressive Upgrades, Level Cap Increases, and every chapter's collectibles: Soul Gems, Legendary
 Treasures, hats, Story Scrolls, Winged Sapphires and Luck-O-Tron wheels. As filler: gold, XP and Gold and
 XP Boosts. Treasure chests are only locations.
 

@@ -204,7 +204,7 @@ def classification(name: str, legendary_goal: bool) -> ItemClassification:
         # Only the story's treasures count toward the Legendary Treasures goal.
         return ItemClassification.progression if legendary_goal and name in STORY_TREASURES else ItemClassification.useful
     if name.startswith(("Progressive Upgrade", "Wow Pow (")):
-        return ItemClassification.progression  # the shop's tiers are gated by them (Upgradesanity)
+        return ItemClassification.progression  # the shop's tiers are gated by them
     if name in HAT_ITEMS:
         return ItemClassification.useful
     if name.startswith(("Hat (", "Soul Gem (", "Story Scroll (", "Winged Sapphire (",

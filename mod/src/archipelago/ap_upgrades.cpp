@@ -1,4 +1,4 @@
-// Upgradesanity: Persephone's shop, from the variables its scripts store (play test 2026-12-18 with
+// The upgrade lock and Upgradesanity: Persephone's shop, from the variables its scripts store (play test 2026-12-18 with
 // archipelago_script_trace, Eye-Brawl buying a tier 1 upgrade for 500 of 1156 gold):
 //
 // - "Minion - Get Upgrade Details" stores "upgrade 1 purchased" .. "upgrade 4 purchased", the path's
@@ -25,6 +25,10 @@
 //
 // Upgrade Cap (2026-12-18): an upgrade the figure already owns reads as not owned while its tier
 // hasn't arrived, in the shop and in play (the character scripts ask the same flags).
+//
+// Without Upgradesanity (0.0.22): the lock and the Upgrade Cap hold in every seed whose slot_data has
+// progressive_upgrades, but an upgrade owned is no check, and Wow Pow, whose items aren't in the seed, is
+// the game's own business. Older seeds without Upgradesanity have no lock.
 //
 // Whose upgrades: the Skylander on the emulated portal (its toy id and variant from the figure data),
 // as the APWorld's character. With two Skylanders on the portal, the first one's.
@@ -125,6 +129,7 @@ std::string SlotName(int tier) {
 }
 
 bool UpgradesanityOn() { return SlotData("upgradesanity") == "1"; }
+bool UpgradesLocked() { return UpgradesanityOn() || SlotData("progressive_upgrades") == "1"; }
 bool UpgradeCapOn() { return SlotData("upgrade_cap") == "1"; }
 bool PerCharacter() { return SlotData("upgrade_progression") != "0"; }
 
@@ -162,14 +167,15 @@ std::string Owner() {
 }
 
 // Whether a tier is for sale (the APWorld's rule: _create_upgrade_locations): Upgrade 1-7 once that
-// many Progressive Upgrade items arrived; Wow Pow once "Wow Pow (<character>)" arrived; the Soul Gem
+// many Progressive Upgrade items arrived; Wow Pow once "Wow Pow (<character>)" arrived (without
+// Upgradesanity it has no item, so it is open); the Soul Gem
 // upgrade once "Soul Gem (<character>)" arrived (the game itself also asks for the gem).
 bool TierOpen(const std::string& owner, int tier) {
   // The Soul Gem upgrade: its Soul Gem item (play test 2026-12-18: the gem picked up in its level let
   // the game sell Ninjini's before "Soul Gem (Ninjini)" arrived). A character from Spyro's Adventure has
   // no gem in Giants, so no item and no check: the game decides (0.0.20).
   if (tier == kSoulGemTier) return owner.empty() || !LocationId(owner + ": Soul Gem Upgrade") || HasItem("Soul Gem (" + owner + ")");
-  if (tier == kWowPowTier) return owner.empty() || HasItem("Wow Pow (" + owner + ")");
+  if (tier == kWowPowTier) return !UpgradesanityOn() || owner.empty() || HasItem("Wow Pow (" + owner + ")");
   const bool per_character = PerCharacter();
   if (per_character && owner.empty()) return true;  // whose chain isn't known: the game decides
   const int have = ItemCount(per_character ? "Progressive Upgrade: " + owner : std::string("Progressive Upgrade"));
@@ -177,7 +183,7 @@ bool TierOpen(const std::string& owner, int tier) {
 }
 
 void Owned(const std::string& owner, int tier) {
-  if (owner.empty()) return;
+  if (owner.empty() || !UpgradesanityOn()) return;
   const std::string location = owner + ": " + SlotName(tier);
   if (!LocationId(location) || IsChecked(location)) return;
   if (Check(location)) REXLOG_INFO("Archipelago: \"{}\" owned, sent", location);
@@ -186,7 +192,7 @@ void Owned(const std::string& owner, int tier) {
 }  // namespace
 
 bool UpgradeLocked(uint16_t toy, uint16_t variant, int tier) {
-  if (tier < 1 || tier > kWowPowTier || !Enabled() || !UpgradesanityOn() || !UpgradeCapOn()) return false;
+  if (tier < 1 || tier > kWowPowTier || !Enabled() || !UpgradesLocked() || !UpgradeCapOn()) return false;
   const char* character = CharacterOf(toy, variant);
   return character && !TierOpen(character, tier);
 }
@@ -211,7 +217,7 @@ void UpgradeValueStored(uint8_t* base, uint32_t cell, uint32_t type, uint32_t ta
     NoteMoney(money);  // the live gold counter's search (ap_gold.h)
     return;
   }
-  if (!UpgradesanityOn()) return;
+  if (!UpgradesLocked()) return;
   switch (var & 0xFF) {
     case kVarRow:
       if (is_int) g_row = int32_t(raw);

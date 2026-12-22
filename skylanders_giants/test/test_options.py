@@ -82,7 +82,7 @@ class TestHats(unittest.TestCase):
                 if not variants or pool:
                     self.assertEqual(world.unlocked_variants, [])
                 else:
-                    self.assertLessEqual(len(world.unlocked_variants), 17)
+                    self.assertLessEqual(len(world.unlocked_variants), 23)
                 figures = {f.name for f in world.pool_figures}
                 self.assertEqual(sorted(figures), sorted([n for n in names if n in figures] + [
                     f.name for f in world.starting_figures + world.unlocked_variants]))
@@ -90,9 +90,9 @@ class TestHats(unittest.TestCase):
     def test_checks_added_only_as_needed(self) -> None:
         def count(options: dict, label: str) -> int:
             return sum(label in loc.name for loc in generate([options], 1).get_locations(1))
-        self.assertEqual([count({}, ": Chest "), count({}, "Achievement: ")], [68, 19])
+        self.assertEqual([count({}, ": Chest "), count({}, "Achievement: ")], [68, 26])
         giants = {"figure_pool": 1}
-        self.assertEqual([count(giants, ": Chest "), count(giants, "Achievement: ")], [42, 0])
+        self.assertEqual([count(giants, ": Chest "), count(giants, "Achievement: ")], [49, 0])
 
     def test_shop_hats_need_their_shop(self) -> None:
         from BaseClasses import CollectionState
@@ -205,6 +205,48 @@ class TestUpgradeGating(unittest.TestCase):
 
     def test_global(self) -> None:
         self._check(False)
+
+
+class TestUpgradesWithoutUpgradesanity(unittest.TestCase):
+    """Progressive Upgrades are in every seed; Upgradesanity only makes the upgrades checks (0.0.22)."""
+
+    def test_items_without_checks(self) -> None:
+        from itertools import product
+        from BaseClasses import ItemClassification
+        for pool, variants, cap, progression, achievements in product((0, 1), repeat=5):
+            options = {"figure_pool": pool, "variants": variants, "level_cap": cap, "upgradesanity": False,
+                       "upgrade_progression": progression, "achievementsanity": achievements}
+            with self.subTest(options):
+                multiworld = generate([options], 1)
+                world = multiworld.worlds[1]
+                upgrades = [i for i in multiworld.itempool if i.name.startswith("Progressive Upgrade")]
+                self.assertEqual([i.name for i in upgrades], ["Progressive Upgrade"] * 7)
+                expected = ItemClassification.progression if achievements else ItemClassification.useful
+                self.assertEqual({i.classification for i in upgrades}, {expected})
+                self.assertFalse(any(i.name.startswith("Wow Pow (") for i in multiworld.itempool))
+                self.assertFalse(any(": Upgrade " in loc.name and not loc.name.startswith("Achievement: ")
+                                     or loc.name.endswith((": Soul Gem Upgrade", ": Wow Pow"))
+                                     for loc in multiworld.get_locations(1)))
+                data = world.fill_slot_data()
+                self.assertEqual((data["progressive_upgrades"], data["upgradesanity"], data["upgrade_progression"]), (1, 0, 0))
+
+    def test_with_upgradesanity_the_choice_stands(self) -> None:
+        for progression in (0, 1):
+            data = generate([{"upgradesanity": True, "upgrade_progression": progression}], 1).worlds[1].fill_slot_data()
+            self.assertEqual((data["progressive_upgrades"], data["upgradesanity"], data["upgrade_progression"]),
+                             (1, 1, progression))
+
+    def test_upgrade_uniter_needs_the_chain(self) -> None:
+        from BaseClasses import CollectionState
+        multiworld = generate([{"achievementsanity": True}], 1)
+        world = multiworld.worlds[1]
+        location = multiworld.get_location("Achievement: Upgrade Uniter", 1)
+        state = CollectionState(multiworld)
+        for _ in range(6):
+            state.collect(world.create_item("Progressive Upgrade"), prevent_sweep=True)
+        self.assertFalse(location.can_reach(state))
+        state.collect(world.create_item("Progressive Upgrade"), prevent_sweep=True)
+        self.assertTrue(location.can_reach(state))
 
 
 class TestPickupNeeds(unittest.TestCase):

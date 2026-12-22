@@ -109,8 +109,8 @@ class LevelCap(Toggle):
 
 
 class UpgradeCap(DefaultOnToggle):
-    """With Upgradesanity: upgrades a figure already owns are switched off until their Progressive
-    Upgrade, Soul Gem or Wow Pow item arrives, in the shop and in play. The figure keeps them; they
+    """Upgrades a figure already owns are switched off until their Progressive Upgrade or Soul Gem item
+    (with Upgradesanity, Wow Pow item too) arrives, in the shop and in play. The figure keeps them; they
     come back once received."""
     display_name = "Upgrade Cap"
 
@@ -118,18 +118,21 @@ class UpgradeCap(DefaultOnToggle):
 class Upgradesanity(Toggle):
     """Each upgrade a character first owns is a check: Upgrade 1-4 basic, Upgrade 5-7 the path chosen
     (either path), the Soul Gem Upgrade (characters new in Giants) and Wow Pow (Series 2 figures).
-    The shop sells Upgrade 1-7 only once that many Progressive Upgrade items arrived (a locked tier
-    costs 99999 gold). The Soul Gem Upgrade and Wow Pow are separate items: Soul Gem (character)
-    opens the Soul Gem Upgrade, Wow Pow (character) opens Wow Pow. Characters from Spyro's Adventure have no
-    Soul Gem in Giants, so their Soul Gem Upgrade is left to the game. An upgrade a figure
-    already owns sends its check once its item has arrived, the next time the figure is played."""
+    An upgrade a figure already owns sends its check once its item has arrived, the next time the figure
+    is played.
+    With or without this, the shop sells Upgrade 1-7 only once that many Progressive Upgrade items arrived
+    (a locked tier costs 99999 gold), and the Soul Gem Upgrade once Soul Gem (character) arrived. Characters
+    from Spyro's Adventure have no Soul Gem in Giants, so their Soul Gem Upgrade is left to the game.
+    Wow Pow (character) items, which open Wow Pow, are only in the seed with this on; otherwise Wow Pow is
+    left to the game."""
     display_name = "Upgradesanity"
 
 
 class UpgradeProgression(Choice):
-    """What one chain of upgrade tiers covers (with Upgradesanity on).
-    Progressive Upgrades: every figure at once.
-    Progressive Characters: one character, including all its variants."""
+    """What one chain of Progressive Upgrade items covers.
+    Progressive Upgrades: every figure at once (7 items).
+    Progressive Characters: one character, including all its variants (7 items each). Needs Upgradesanity,
+    whose checks make room for that many items; without it, Progressive Upgrades is used."""
     display_name = "Upgrade Progression"
     option_progressive_upgrades = 0
     option_progressive_characters = 1

@@ -575,6 +575,43 @@ int main(int argc, char** argv) {
   EXPECT(Answer("Flynn_YES/NO_string", 1) == 0);
   EXPECT(g_banners.back() == "Cutthroat Carnival is locked: needs a Progressive Chapter Unlock");
 
+  // That seed, from before 0.0.22 and without Upgradesanity, has no upgrade lock, whatever its cap says.
+  std::this_thread::sleep_for(std::chrono::milliseconds(1100));
+  EXPECT(Store(Variable("use cost"), 500) == 500);
+  EXPECT(Store(Variable("upgrade 2 purchased"), 1) == 1);
+  EXPECT(!Locked(GIANTS_MOD_STAT_UPGRADE, 2));
+
+  // Without Upgradesanity from 0.0.22 on: the shop and the Upgrade Cap wait for the Progressive Upgrades and
+  // the Soul Gem, Wow Pow is left to the game, and nothing owned is a check.
+  const fs::path plain = root / "user" / "Archipelago" / "seed_4";
+  fs::create_directories(plain);
+  { std::ofstream(plain / "items.txt") << "0\t1\tProgressive Upgrade\tFriend\tSomewhere\t1\n"; }
+  { std::ofstream(root / "user" / "Archipelago" / "session.txt")
+        << "folder\tseed_4\nconnected\t1\nplayer\tMe\nslot\t1\nslot_data.upgradesanity\t0\nslot_data.upgrade_cap\t1\n"
+        << "slot_data.upgrade_progression\t0\nslot_data.progressive_upgrades\t1\nslot_data.chapter_unlocks\t2\n"; }
+  for (int i = 0; i < 40 && Store(Variable("use cost"), 700) != 99999; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(100));
+  EXPECT(Store(Variable("use cost"), 500) == 500);
+  EXPECT(Store(Variable("use cost"), 700) == 99999);
+  EXPECT(Store(Variable("use cost"), 4000) == 99999);
+  EXPECT(Store(Variable("use cost"), 5000) == 5000);
+  EXPECT(Store(Variable("upgrade 1 purchased"), 1) == 1);
+  EXPECT(Store(Variable("upgrade 2 purchased"), 1) == 0);
+  EXPECT(Store(Variable("upgrade 8 purchased"), 1) == 0);
+  EXPECT(Store(Variable("wow pow purchased"), 1) == 1);
+  EXPECT(!Locked(GIANTS_MOD_STAT_UPGRADE, 1));
+  EXPECT(Locked(GIANTS_MOD_STAT_UPGRADE, 2));
+  EXPECT(Locked(GIANTS_MOD_STAT_UPGRADE, 8));
+  EXPECT(!Locked(GIANTS_MOD_STAT_UPGRADE, 9));
+  { std::ofstream(plain / "items.txt", std::ios::app) << "1\t2\tProgressive Upgrade\tFriend\tSomewhere\t1\n2\t3\tSoul Gem (Ninjini)\tFriend\tSomewhere\t1\n"; }
+  for (int i = 0; i < 40 && Store(Variable("use cost"), 700) != 700; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(100));
+  EXPECT(Store(Variable("use cost"), 700) == 700);
+  EXPECT(Store(Variable("use cost"), 900) == 99999);
+  EXPECT(Store(Variable("use cost"), 4000) == 4000);
+  EXPECT(Store(Variable("upgrade 2 purchased"), 1) == 1);
+  EXPECT(Store(Variable("upgrade 8 purchased"), 1) == 1);
+  EXPECT(ReadAll(plain / "checks.txt").find("Upgrade") == std::string::npos);
+  EXPECT(ReadAll(plain / "checks.txt").find("Wow Pow") == std::string::npos);
+
   events.shutdown();
   // A game from before the padlocks: the mod loads and leaves the field it doesn't have alone.
   GiantsModEvents older{};
