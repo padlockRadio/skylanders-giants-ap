@@ -1,7 +1,8 @@
 """The game's 45 Xbox 360 achievements (ids 200-244, from its own XDBF table as the game writes it to
 Pictures\\Giants\\achievements.txt), for Achievementsanity. Each is a check named "Achievement: <name>";
 `kind` and `arg` say what it needs, `hard` marks the ones that take skill, luck or a long grind
-(they only ever hold filler)."""
+(they only ever hold filler). The ones of COUNTS_COLLECTION never hold progression: the mod keeps
+pickups out of the game's collection and only gives it hats, by their items, so they may never unlock."""
 from dataclasses import dataclass
 
 
@@ -14,6 +15,8 @@ class Achievement:
     arg: int = 0
     hard: bool = False
 
+
+COUNTS_COLLECTION = ("soul_gems", "treasures", "scrolls", "hats")  # kinds
 
 ACHIEVEMENTS = (
     Achievement(200, "Rumbletown Ranger", "chapter", 3),

@@ -17,9 +17,10 @@ from rule_builder.rules import And, CanReachLocation, Has, HasAny, HasFromList, 
 from worlds.AutoWorld import WebWorld, World
 from worlds.LauncherComponents import Component, Type, components, launch as launch_component
 
-from .data.achievements import ACHIEVEMENTS, Achievement, achievement_location
+from .data.achievements import ACHIEVEMENTS, COUNTS_COLLECTION, Achievement, achievement_location
 from .data.levels import (
-    ARENAS, FREE_CHAPTERS, HAT_IDS, HEROIC_CHALLENGES, PACKS, PICKUP_NEEDS, SHOP_HATS, SKYSTONES, STORY, Chapter,
+    ARENAS, FREE_CHAPTERS, HAT_IDS, HEROIC_CHALLENGES, PACKS, NOT_IN_LEVEL, PICKUP_NEEDS, SHOP_HATS, SKYSTONES,
+    SKYSTONES_NEEDS, STORY, HATTERSON, ARENA_CHAPTERS, Chapter, has_treasure,
 )
 from .items import (
     BOOST_ITEM, FIGURES, FIGURES_BY_NAME, PAINT_ONLY_BASE, FILLER, GAME, GLOBAL_UPGRADE, ITEM_GROUPS, ITEM_NAME_TO_ID,
@@ -160,8 +161,8 @@ class SkylandersGiantsWorld(World):
         return rule
 
     def full_clear_rule(self, c: Chapter) -> Rule:
-        """Until each pickup's area is mapped, every pickup beyond the main path conservatively needs
-        every elemental zone of its chapter and a Giant (Feats of Strength). Always in logic."""
+        """Everything a chapter holds: every elemental zone and a Giant (Feats of Strength). What a pickup
+        needs whose place isn't in PICKUP_NEEDS. Always in logic."""
         rule: Rule = True_()
         for element in c.zones:
             rule = rule & self.element_rule(element)
@@ -180,12 +181,9 @@ class SkylandersGiantsWorld(World):
         if mapped is None:
             return [self.full_clear_rule(c)] * len(names)
         each = [self._need_rule(needs) for needs in mapped]
-        # The wiki lists 4 chests where the disc scan placed 3 (Junkyard Isles, Rumbletown): one listed
-        # pickup may not exist, so the k-th needs any k + 1 of them.
-        extra = max(0, len(mapped) - len(names))
         rules: list[Rule] = []
         for k in range(1, len(names) + 1):
-            options = [And(*group) if len(group) > 1 else group[0] for group in combinations(each, k + extra)]
+            options = [And(*group) if len(group) > 1 else group[0] for group in combinations(each, k)]
             rules.append(options[0] if len(options) == 1 else Or(*options))
         return rules
 
@@ -212,6 +210,8 @@ class SkylandersGiantsWorld(World):
                 self._add(region, name)
             kinds["hat"] = kinds["hat"][:c.hats]
             for kind in ("soul_gem", "legendary_treasure", "story_scroll", "winged_sapphire", "luck_o_tron", "hat"):
+                if (c.name, kind) in NOT_IN_LEVEL:
+                    continue
                 for name, rule in zip(kinds[kind], self.pickup_rules(c, kind, kinds[kind])):
                     self._add(region, name, rule)
             if o.chestsanity:
@@ -227,12 +227,11 @@ class SkylandersGiantsWorld(World):
                 self._add(hub, name, self._story_progress(4))
         if o.heroicsanity:
             self._create_heroic_locations(hub)
-        # Brock's Arena opens as the story goes on on the Dread-Yacht. Until its exact unlock points are read
-        # from the game, each arena needs a chapter of matching progress.
+        # Brock's Arena opens as the story goes on on the Dread-Yacht (ARENA_CHAPTERS).
         if o.arenasanity:
             per_arena = ARENAS[0][1]
             for k, name in enumerate(ARENA_LOCATIONS):
-                self._add(hub, name, self._story_progress(4 * (k // per_arena + 1)))
+                self._add(hub, name, self._story_progress(ARENA_CHAPTERS[k // per_arena]))
         if o.upgradesanity:
             self._create_upgrade_locations(hub)
         if o.achievementsanity:
@@ -281,28 +280,35 @@ class SkylandersGiantsWorld(World):
         by_name = {c.name: c for c in STORY}
         for shop, hats in SHOP_HATS.items():
             c = by_name.get(shop)
-            if c is None:  # on the Dread-Yacht, first walked freely after Chapter 2
+            if shop == HATTERSON:  # behind the Dragon Engine, Kaos' Castle's Legendary Treasure
+                castle = STORY[8].name
+                region, rule = hub, self._story_progress(9) & self._reach(f"{castle}: Legendary Treasure", castle)
+            elif c is None:  # on the Dread-Yacht, first walked freely after Chapter 2
                 region, rule = hub, self._story_progress(2)
             else:
                 region = self.multiworld.get_region(c.name, self.player)
-                # Junkyard Isles teaches the shop on its main path; where Auric stands in the others isn't
-                # mapped yet, so they need what the chapter's unmapped pickups do.
-                rule = None if c.number == 2 else self.full_clear_rule(c)
+                # Auric stands outside the gates in every chapter; past some bombable walls a Giant is surer.
+                rule = None if c.number == 2 else self.giant_rule()
             for hat, _ in hats:
-                self._add(region, shop_hat_location(shop, hat), rule)
+                location = self._add(region, shop_hat_location(shop, hat), rule)
+                if shop == HATTERSON:
+                    # The mod keeps a picked-up Legendary Treasure out of the game's collection and doesn't
+                    # give it with its item yet, so the Dragon Engine may never be there to open the shop:
+                    # nothing a seed needs goes here.
+                    location.item_rule = lambda item: not item.advancement
 
     def skystones_rules(self, c: Chapter) -> list[Rule | None]:
         """Rules for a chapter's Skystones opponents, as locations.skystones_locations lists them."""
-        # Where the opponents stand isn't mapped, so they need what the chapter's unmapped pickups do. Fangs
-        # teaches the game on Chapter 4's main path and gives the first stones: without any, the opponents of
-        # Chapters 2 and 3 don't play. (The chapters after 4 are never open before it.)
+        # Fangs teaches the game on Chapter 4's main path and gives the first stones: without any, the
+        # opponents of Chapters 2 and 3 don't play. (The chapters after 4 are never open before it.)
         opponents = SKYSTONES.get(c.name, ())
+        needs = SKYSTONES_NEEDS.get(c.name, ((),) * len(opponents))
+        rules = [self._need_rule(need) & self.giant_rule() for need in needs]
         if c.number == 4:
-            return [None] + [self.full_clear_rule(c)] * (len(opponents) - 1)
-        rule = self.full_clear_rule(c)
+            return [None] + rules[1:]
         if c.number < 4:
-            rule = rule & self._story_progress(4)
-        return [rule] * len(opponents)
+            rules = [rule & self._story_progress(4) for rule in rules]
+        return rules
 
     def _create_heroic_locations(self, hub: Region) -> None:
         """Cali has the challenges on the Dread-Yacht, first walked freely after Chapter 2."""
@@ -311,7 +317,7 @@ class SkylandersGiantsWorld(World):
             region, rule = hub, self._story_progress(2)
             if challenge.shop in shops:  # bought from Auric there, as his hats
                 c = shops[challenge.shop]
-                region, rule = self.multiworld.get_region(c.name, self.player), rule & self.full_clear_rule(c)
+                region, rule = self.multiworld.get_region(c.name, self.player), rule & self.giant_rule()
             elif challenge.character:
                 figures = [f.name for f in self.pool_figures
                            if f.character == challenge.character and f.giants_release]
@@ -354,7 +360,7 @@ class SkylandersGiantsWorld(World):
             elif a.kind == "arena":
                 where, rule = hub, self._story_progress(4)
             elif a.kind == "arenas_all":
-                where, rule = hub, self._story_progress(12)
+                where, rule = hub, self._story_progress(ARENA_CHAPTERS[-1])
             elif a.kind == "soul_gems":
                 where = hub
                 rule = self._reach(f"{STORY[11].name}: Soul Gem", STORY[11].name) & \
@@ -382,6 +388,8 @@ class SkylandersGiantsWorld(World):
             location = self._add(where, name, rule)
             if a.hard:
                 location.progress_type = LocationProgressType.EXCLUDED
+            elif a.kind in COUNTS_COLLECTION:
+                location.item_rule = lambda item: not item.advancement
 
     def _upgrade_owners(self) -> dict[str, list[Figure]]:
         """Who buys upgrades: each character, all its variants together."""
@@ -478,7 +486,7 @@ class SkylandersGiantsWorld(World):
                          if not new_in_giants(figures)]
         required += [hat_item(c.name, k) for c in self.chapters for k in range(1, c.hats + 1)]
         required += SHOP_HAT_ITEMS
-        required += [legendary_treasure_item(c.name) for c in self.chapters if c.legendary_treasures]
+        required += [legendary_treasure_item(c.name) for c in self.chapters if has_treasure(c)]
         required += [name for c in self.chapters for name in collectible_items(c)]  # Soul Gems too
         return required
 

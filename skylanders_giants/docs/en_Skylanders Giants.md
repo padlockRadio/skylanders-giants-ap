@@ -78,10 +78,16 @@ collectibles don't show in the game yet; Legendary Treasures count toward the Le
 
 ## How does logic work?
 
-Elemental zones need a Skylander of that element, Feats of Strength need a Giant. In Time of the
-Giants, Junkyard Isles and Rumbletown (and for Cutthroat Carnival's Legendary Treasure and Luck-O-Tron
-Wheel) each pickup needs only the gate it lies behind, as the community wiki places it. Every other
-pickup still conservatively needs all of its chapter's elemental zones and a Giant, until its area is
-mapped; so do the hats Auric sells there, except in Junkyard Isles. The Dread-Yacht's shops need
-Chapter 2 finished. Your two starting Skylanders are random and need not match Chapter 1's gates. Kaos needs the number of Skylanders set in Skylanders Needed for
+Elemental zones need a Skylander of that element, Feats of Strength need a Giant. Each pickup, Skystones
+opponent and Auric shop needs only what it lies behind, read from the game's own levels and compared with a
+published walkthrough; where the two differ the stricter one counts. Hats and chests are numbered in the
+order you find them, so "Chest 2" is in logic once any two chests are. Drill-X's Big Rig's Luck-O-Tron Wheel
+needs all of that chapter's zones: there are two, one behind a gate.
+
+On the Dread-Yacht, Auric needs Chapter 2 finished. Hatterson's shop opens only with the Dragon Engine, the
+Legendary Treasure of Kaos' Castle, on the ship. The game may not get it from the multiworld yet, so
+neither Hatterson's hats nor the achievements that count collected treasures, scrolls, hats or Soul Gems
+ever hold an item anyone needs to go on.
+
+Your two starting Skylanders are random and need not match Chapter 1's gates. Kaos needs the number of Skylanders set in Skylanders Needed for
 Kaos (logic only).

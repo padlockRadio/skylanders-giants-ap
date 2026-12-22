@@ -63,7 +63,7 @@ class TestHats(unittest.TestCase):
         from itertools import product
         from ..items import soul_gem_item, legendary_treasure_item
         from .. import SkylandersGiantsWorld
-        from ..data.levels import STORY
+        from ..data.levels import STORY, has_treasure
         # Upgradesanity's Soul Gems of characters from Spyro's Adventure open an upgrade check instead.
         with_pickup = {soul_gem_item(c.soul_gem) for c in STORY if c.soul_gem}
         without_pickup = {n for n in SkylandersGiantsWorld.item_name_to_id if n.startswith("Soul Gem (")} - with_pickup
@@ -82,7 +82,7 @@ class TestHats(unittest.TestCase):
                     items = [n for n in names if n.startswith(start) and n not in without_pickup]
                     self.assertEqual((len(items), len(set(items))), (len(checks), len(checks)), start)
                 self.assertLessEqual({soul_gem_item(c.soul_gem) for c in world.chapters if c.soul_gem}
-                                     | {legendary_treasure_item(c.name) for c in world.chapters if c.legendary_treasures},
+                                     | {legendary_treasure_item(c.name) for c in world.chapters if has_treasure(c)},
                                      set(names))
                 if not variants or pool:
                     self.assertEqual(world.unlocked_variants, [])
@@ -106,8 +106,14 @@ class TestHats(unittest.TestCase):
         world = multiworld.worlds[1]
         state = CollectionState(multiworld)
         # Chapters 1 and 2 are open from the start, and with them the Dread-Yacht.
-        for name in ("Junkyard Isles: Auric's Shop: Cowboy Hat", "Dread-Yacht: Hatterson's Shop: Straw Hat"):
-            self.assertTrue(multiworld.get_location(name, 1).can_reach(state), name)
+        name = "Junkyard Isles: Auric's Shop: Cowboy Hat"
+        self.assertTrue(multiworld.get_location(name, 1).can_reach(state), name)
+        # Hatterson's door opens with the Dragon Engine, Kaos' Castle's Legendary Treasure (0.0.26), and
+        # nothing a seed needs lies there.
+        straw = multiworld.get_location("Dread-Yacht: Hatterson's Shop: Straw Hat", 1)
+        self.assertFalse(straw.can_reach(state))
+        self.assertFalse(straw.item_rule(world.create_item("Progressive Chapter Unlock")))
+        self.assertTrue(straw.item_rule(world.create_item(world.get_filler_item_name())))
         for item in multiworld.itempool:
             if item.name != "Progressive Chapter Unlock":
                 state.collect(item, prevent_sweep=True)
@@ -299,20 +305,67 @@ class TestPickupNeeds(unittest.TestCase):
                     for n in need:
                         self.assertIn(n, set(c.zones) | {"Giant"}, f"{chapter} {kind}")
 
+    def test_every_gate_holds_something(self):
+        """A gate no pickup needs is one the table forgot; every chapter with gates is in the table."""
+        from ..data.levels import PACKS, PICKUP_NEEDS, STORY
+        for c in STORY + PACKS:
+            needed = {n for needs in PICKUP_NEEDS.get(c.name, {}).values() for need in needs for n in need}
+            self.assertEqual(needed - {"Giant"}, set(c.zones), c.name)
+
+    def test_skystones_needs_match_the_opponents(self):
+        from ..data.levels import SKYSTONES, SKYSTONES_NEEDS, STORY
+        zones = {c.name: set(c.zones) | {"Giant"} for c in STORY}
+        for chapter, needs in SKYSTONES_NEEDS.items():
+            self.assertEqual(len(needs), len(SKYSTONES[chapter]))
+            self.assertLessEqual({n for need in needs for n in need}, zones[chapter])
+
+    def test_every_gate_element_is_in_the_pool(self):
+        """Whatever the figure pool, each gate has a Skylander that opens it, and there is a Giant."""
+        from itertools import product
+        for pool, variants in product((0, 1), repeat=2):
+            world = generate([{"figure_pool": pool, "variants": variants}], 1).worlds[1]
+            elements = {f.element for f in world.pool_figures if f.kind == "skylander"}
+            self.assertLessEqual({z for c in world.chapters for z in c.zones}, elements)
+            self.assertTrue(any(f.giant for f in world.pool_figures))
+
+    def test_pickups_are_reached_as_the_table_says(self):
+        """Every pickup of every chapter: out of reach with every figure except one element of its needs."""
+        from BaseClasses import CollectionState
+        from ..data.levels import PACKS, PICKUP_NEEDS, STORY
+        from ..locations import chapter_locations
+        multiworld = generate([{"figure_pool": 0, "chestsanity": True}], 1)
+        world = multiworld.worlds[1]
+        for missing in ("Air", "Earth", "Fire", "Water", "Magic", "Tech", "Life", "Undead"):
+            state = CollectionState(multiworld)
+            start = [f for f in world.starting_figures if f.element == missing]
+            if start:
+                state.prog_items[1].clear()
+            for f in world.pool_figures:
+                if f.element != missing:
+                    state.collect(world.create_item(f.name), prevent_sweep=True)
+            for _ in range(len(STORY)):
+                state.collect(world.create_item("Progressive Chapter Unlock"), prevent_sweep=True)
+            for c in STORY + PACKS:
+                for kind, needs in PICKUP_NEEDS.get(c.name, {}).items():
+                    names = [n for n in chapter_locations(c)[kind] if n in {l.name for l in multiworld.get_locations(1)}]
+                    open_ones = sum(missing not in need for need in needs)
+                    reached = [multiworld.get_location(n, 1).can_reach(state) for n in names]
+                    self.assertEqual(reached, [k < open_ones for k in range(len(names))], (c.name, kind, missing))
+
 
 class TestAdventurePacks(unittest.TestCase):
     def test_everything_in_a_pack_is_in_logic_with_its_figure(self) -> None:
         """Completing an adventure pack and all it holds are checks for any item, reached with the pack's
         figure, a Giant and the elements of its gates; without its figure in the pool the pack is left out."""
         from BaseClasses import CollectionState, LocationProgressType
-        from ..data.levels import PACKS
+        from ..data.levels import NOT_IN_LEVEL, PACKS
         from ..locations import chapter_locations
         for pool in ("all_compatible", "giants_releases"):
             multiworld = generate([{"figure_pool": pool, "chestsanity": True}], 1)
             world = multiworld.worlds[1]
             items = [i.name for i in multiworld.itempool]
             for pack in PACKS:
-                expected = {n for kind, names in chapter_locations(pack).items() if kind != "skystones" for n in names}
+                expected = {n for kind, names in chapter_locations(pack).items() if kind != "skystones" and (pack.name, kind) not in NOT_IN_LEVEL for n in names}
                 locations = [loc for loc in multiworld.get_locations(1) if loc.name.startswith(pack.name + ": ")]
                 if pool == "giants_releases":
                     self.assertEqual((items.count(pack.name), locations), (0, []))
@@ -418,3 +471,16 @@ class TestStonesanity(unittest.TestCase):
             self.assertEqual(len({(o.loot, o.moves, o.block) for o in opponents}), len(opponents), where)
             for o in opponents:
                 self.assertEqual(sum(o.loot), 100, o.name)
+
+
+class TestCollectionAchievements(unittest.TestCase):
+    def test_they_never_hold_progression(self) -> None:
+        from ..data.achievements import ACHIEVEMENTS, COUNTS_COLLECTION, achievement_location
+        multiworld = generate([{"achievementsanity": True}], 1)
+        world = multiworld.worlds[1]
+        names = [achievement_location(a) for a in ACHIEVEMENTS if a.kind in COUNTS_COLLECTION]
+        self.assertEqual(len(names), 4)
+        for name in names:
+            rule = multiworld.get_location(name, 1).item_rule
+            self.assertFalse(rule(world.create_item("Progressive Chapter Unlock")), name)
+            self.assertTrue(rule(world.create_item(world.get_filler_item_name())), name)
