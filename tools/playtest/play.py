@@ -229,6 +229,29 @@ class Play(Game):
             f.write(line + "\n")
         self.wait(r"TEST " + re.escape(line.split()[0]), 3, start)
 
+    # --- a fight: the bridge at the start of Rumbletown, where Chompies come at once
+
+    def to_chompies(self) -> None:
+        self.jump("Level_201")
+        end = time.time() + 60
+        while math.dist(self.position()[::2], (172.2, -163.3)) > 1.5:  # the opening scene is over there
+            if time.time() > end:
+                raise Timeout("Rumbletown's opening scene didn't end")
+            self.tap("a", 0.4)
+        self.walk((170.5, -168), (168, -170.8), (160, -170.2), near=1.5)
+
+    def health(self) -> int:
+        """Where the Skylander on the portal keeps its health (GiantsRecomp names it in its log)."""
+        return int(re.findall(r"player's creature \(hp variable ([0-9A-F]+)\)", self.log_text())[-1], 16) + 0x20
+
+    def health_left(self) -> int:
+        return self.memory.word(self.health())
+
+    def weaken(self) -> None:
+        """The next hit is the Skylander's last."""
+        if self.health_left() > 1:
+            self.memory.put(self.health(), 1)
+
     # --- the ship
 
     def to_flynn(self) -> None:

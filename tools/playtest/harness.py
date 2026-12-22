@@ -171,7 +171,7 @@ class Game(Program):
         super().__init__("game", [GAME / "giantsrecompiled.exe", f"--user_data_root={DATA}", f"--game_data_root={ROM}",
                                   f"--input_script={self.script}", f"--log_file={self.game_log}", "--log_flush_interval=1",
                                   "--portal_mode=software", "--audio_mute=true", "--fullscreen=false",
-                                  "--discord_presence=false", *settings], GAME, logs / "game-output.log")
+                                  "--discord_presence=false", "--portal_menu_auto_open=false", *settings], GAME, logs / "game-output.log")
 
     def do(self, *lines: str) -> None:
         """Input script lines for the running game, now (GiantsRecomp's dev/input_script.h)."""

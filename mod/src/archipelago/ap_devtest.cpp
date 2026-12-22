@@ -1,18 +1,14 @@
 // The test cycle's commands (ap_devtest.h). Lines appended to <user data>\Archipelago\devtest.txt while
 // the game runs, each answered in the game's log as "TEST <command>: ...":
 //
-//   onehit on|off   a hit of the player's Skylander takes all of an enemy's health. The game's own script
-//                   "Combat - Hurt Creature" does the hit: only the number it is about to store as the
-//                   enemy's health becomes 0, so the enemy's death, the fight's count and its gate run
-//                   as in play.
+//   onehit on|off   a hit that takes health takes all of it, the Skylander's too (GiantsRecomp's
+//                   cheat_no_health_loss spares it). The game's own script "Combat - Hurt Creature" does
+//                   the hit: only the number it is about to store as the health left becomes 0, so the
+//                   death, the fight's count and its gate run as in play.
 //   finished <n>    the ship believes n story chapters are finished, from its next load on ("off" to stop),
 //                   so Flynn offers chapter n + 1. The save isn't told.
 //   stores <text>   logs every value the scripts store in a variable whose name has that text ("off" to
 //                   stop): for finding out why a script's store isn't seen.
-//
-// How a player's hit is told (the scripts, read from permanent\global.bld 2026-12-22): Hurt Creature's
-// parameter "critical hit" comes in as -1, and only when the hurter is a player's creature it is set to
-// that Skylander's critical chance (0 or more). Then "creature info temp.hp" = hp - damage is stored.
 
 #include "archipelago/ap_devtest.h"
 
@@ -44,7 +40,6 @@ constexpr uint32_t kIntType = 0x826721D8u;
 
 std::atomic<bool> g_one_hit{false};
 std::atomic<int> g_finished{-1};
-thread_local bool g_player_hit = false;
 
 bool GuestHeap(uint32_t a) { return a >= 0x40000000u && a <= 0xBFFFFF00u; }
 
@@ -55,7 +50,7 @@ std::string_view NameAt(const uint8_t* base, uint32_t name) {
 
 bool Allowed() { return PlayerName() == kTestSlot; }
 
-enum Var : uint8_t { kOther = 1, kCritical, kHealth, kFinished };
+enum Var : uint8_t { kOther = 1, kHealth, kFinished };
 std::array<std::atomic<uint64_t>, 8192> g_keys{};
 std::array<std::atomic<uint8_t>, 8192> g_vars{};
 
@@ -66,8 +61,7 @@ Var VarOf(const uint8_t* base, uint32_t target) {
   if (g_keys[slot].load(std::memory_order_relaxed) == key) return Var(g_vars[slot].load(std::memory_order_relaxed));
   Var var = kOther;
   for (const std::string_view name : {NameAt(base, info), NameAt(base, variable)}) {
-    if (name == "critical hit") var = kCritical;
-    else if (name == "hp") var = kHealth;
+    if (name == "hp") var = kHealth;
     else if (name == "Levels_Completed") var = kFinished;
   }
   g_vars[slot].store(var, std::memory_order_relaxed);
@@ -165,12 +159,6 @@ void StopDevTest() {
   if (g_thread.joinable()) g_thread.join();
 }
 
-void DevMacroUsed(uint8_t* base, uint32_t def) {
-  if (!g_player_hit || !GuestHeap(def)) return;
-  // The next hit: whose it is, is told anew.
-  if (NameAt(base, LoadBE<uint32_t>(base + def + 8)) == "Combat - Hurt Creature") g_player_hit = false;
-}
-
 void DevValueStored(uint8_t* base, uint32_t cell, uint32_t type, uint32_t target) {
   if (!GuestHeap(target) || !GuestHeap(cell)) return;
   if (g_stores_on && Allowed()) LogStore(base, cell, target);
@@ -178,18 +166,12 @@ void DevValueStored(uint8_t* base, uint32_t cell, uint32_t type, uint32_t target
   if (var == kOther) return;
   if (!Allowed()) return;
   switch (var) {
-    case kCritical: {
-      const float critical = Number(base, cell, type);
-      if (critical == -1.0f) g_player_hit = false;
-      else if (critical >= 0.0f) g_player_hit = true;
-      return;
-    }
     case kHealth: {
-      if (!std::exchange(g_player_hit, false) || !g_one_hit) return;
-      const float left = Number(base, cell, type);
-      if (left <= 0.0f) return;
+      if (!g_one_hit) return;
+      const float left = Number(base, cell, type), before = Number(base, target + 0x20, type);
+      if (left <= 0.0f || left >= before) return;
       StoreBE<uint32_t>(base + cell, 0u);  // 0 as a whole number and as a float
-      REXLOG_INFO("TEST onehit: an enemy with {} health left is beaten", left);
+      REXLOG_INFO("TEST onehit: {} health, {} after the hit, now 0", before, left);
       return;
     }
     case kFinished: {

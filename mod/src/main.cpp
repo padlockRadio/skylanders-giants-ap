@@ -146,9 +146,6 @@ int OnMacroUsed(uint32_t def) {
   uint8_t* base = GuestBase();
   if (!base) return 0;
   TraceMacroUse(base, def);  // archipelago_script_trace only
-#if defined(ARCHIPELAGO_DEVTEST)
-  DevMacroUsed(base, def);
-#endif
   DeathMacroUsed(base, def);  // Death Link Send
   ChallengeMacroUsed(base, def);  // Heroic Challenges and Skystones
   return SkipMacro(base, def) ? 1 : 0;
@@ -160,6 +157,7 @@ void OnParameterBound(uint32_t param) {
   TraceParameter(base, param);  // archipelago_script_trace only
   CollectionParameterBound(base, param);  // Hat Cap
   ChapterParameterBound(base, param);
+  DeathParameterBound(base, param);  // a chapter restarted
 }
 
 void OnParameterValue(uint32_t param, uint32_t value) {
