@@ -122,6 +122,57 @@ def hat_box_stays(g: Play, server: Program) -> str:
     return "the box of the Police Siren Hat is still there with the hat received"
 
 
+@test(needs_test_build=True)
+def one_hit_wins(g: Play, server: Program) -> str:
+    """The test build's "onehit" beats an enemy in one hit and leaves the Skylander alone. It is what lets a
+    test get past fights; it says nothing about the fights themselves."""
+    g.to_chompies()
+    g.do("set cheat_no_health_loss true")
+    g.dev("onehit on")
+    start, full = g.size(), g.health_left()
+    for i in range(40):
+        g.tap("a", 0.3)
+        if "TEST onehit" in g.since(start):
+            break
+        if i % 3 == 2:
+            g.do("stick 0 1 200")
+            time.sleep(0.25)
+    time.sleep(2)
+    hits = g.since(start).count("TEST onehit")
+    kept = g.health_left() == full
+    g.dev("onehit off")
+    g.do("set cheat_no_health_loss false")
+    expect(hits > 0 and kept, f"{hits} beaten, the Skylander's health {'kept' if kept else 'lost'}")
+    return f"{hits} beaten in one hit, the Skylander unhurt"
+
+
+@test()
+def knockout_restart(g: Play, server: Program) -> str:
+    """A Skylander knocked out by an enemy, then the game's own "Restart Chapter": the mod counts the fall and
+    the game over, and the chapter starts over with the same Skylander fit to play. Its health is set to 1
+    before the enemy's bite."""
+    g.to_chompies()
+    start = g.size()
+    end = time.time() + 40
+    while "a Skylander fell" not in g.since(start):
+        expect(time.time() < end, "no enemy knocked the Skylander out")
+        g.weaken()
+        time.sleep(0.5)
+        g.do("stick 0 1 100")
+    g.wait("the game asks player 1 for a Skylander", 15, start)
+    time.sleep(3)  # the button does nothing before its prompt is up
+    g.tap("y", 2.5)
+    g.tap("left", 1)
+    start = g.size()
+    g.tap("a", 1)
+    g.wait("the chapter restarted with every Skylander down", 10, start)
+    g.wait(r"player's creature \(hp variable", 30, start)
+    time.sleep(6)
+    expect("NeedsRemoval" not in g.since(start), "the Skylander still needs a rest after the restart")
+    expect(g.health_left() > 1, f"{g.health_left()} health after the restart")
+    return f"one fall, one game over, Rumbletown again with {g.health_left()} health"
+
+
 @test()
 def replayed_pickups(g: Play, server: Program) -> str:
     """What was found in an earlier sitting stays away on a replay; what wasn't is still there."""

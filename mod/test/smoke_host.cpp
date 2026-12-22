@@ -702,11 +702,11 @@ int main(int argc, char** argv) {
 
   // A chapter restart, with or without a Skylander down: the portal menu is told each time, so everyone is back.
   EXPECT(restarts == 0);
-  events.macro_used(Macro("Portal - Restart Chapter Confirm"));
+  events.parameter_bound(Variable("just pressed", Macro("Portal - Restart Chapter Confirm")));
   EXPECT(restarts == 1);
   events.macro_used(Macro("Minion - Kill Minion"));
   EXPECT(restarts == 1);
-  events.macro_used(Macro("Portal - Restart Chapter Confirm"));
+  events.parameter_bound(Variable("just pressed", Macro("Portal - Restart Chapter Confirm")));
   EXPECT(restarts == 2);
 
   // A seed from 0.0.23 on with Upgradesanity: Spyro's Soul Gem is an item too, and Earth Pound a check.

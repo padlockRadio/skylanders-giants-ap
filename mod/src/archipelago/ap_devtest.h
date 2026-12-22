@@ -12,7 +12,6 @@ namespace giantsrecomp::ap {
 
 void InstallDevTest(const std::filesystem::path& user_data_root);
 void StopDevTest();
-void DevMacroUsed(uint8_t* base, uint32_t def);
 void DevValueStored(uint8_t* base, uint32_t cell, uint32_t type, uint32_t target);
 
 }  // namespace giantsrecomp::ap

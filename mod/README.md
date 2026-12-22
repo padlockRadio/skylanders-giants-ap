@@ -16,6 +16,9 @@ Any C++23 compiler; no SDK and no game code. On Windows, from a Visual Studio de
     cmake --build mod/build --config Release
     ctest --test-dir mod/build -C Release        # a stand-in for the game loads the DLL and checks it
 
+`-DARCHIPELAGO_DEVTEST=ON` adds the automatic play test's commands (off; never for a release): see
+`tools/playtest/README.md`.
+
 Copy `mod/build/Release/archipelago.dll` into `<GiantsRecomp folder>\mods\`, or pack it into the
 APWorld with `python tools/build_apworld.py mod/build/Release/archipelago.dll`: the client then copies
 it into the game's `mods` folder by itself (`skylanders_giants/mod_install.py`). GitHub Actions
