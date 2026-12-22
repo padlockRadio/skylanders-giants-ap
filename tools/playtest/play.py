@@ -213,13 +213,18 @@ class Play(Game):
             time.sleep(0.2)
         time.sleep(1)  # the mod reads the file a moment later
 
-    def pickups(self, level: str) -> dict[str, bool]:
-        """Loads a chapter; the pickups that asked the mod whether they were found, and its answers."""
+    def pickups(self, level: str, count: int) -> dict[str, bool]:
+        """Loads a chapter; the pickups that asked the mod whether they were found, and its answers. They ask
+        one by one while the opening scene runs: waits for that many."""
         start = self.size()
         self.jump(level)
-        time.sleep(6)  # some ask only after the level's opening scene began
-        return {kind: answer.startswith("yes") for kind, answer in
-                re.findall(r"this chapter's (.+) asks if it was found: (\w+)", self.since(start))}
+        end = time.time() + 25
+        while True:
+            asked = {kind: answer.startswith("yes") for kind, answer in
+                     re.findall(r"this chapter's (.+) asks if it was found: (\w+)", self.since(start))}
+            if len(asked) >= count or time.time() > end:
+                return asked
+            time.sleep(0.5)
 
     # --- the test build's commands
 
@@ -233,7 +238,7 @@ class Play(Game):
 
     def to_chompies(self) -> None:
         self.jump("Level_201")
-        end = time.time() + 60
+        end = time.time() + 110
         while math.dist(self.position()[::2], (172.2, -163.3)) > 1.5:  # the opening scene is over there
             if time.time() > end:
                 raise Timeout("Rumbletown's opening scene didn't end")
@@ -303,12 +308,14 @@ class Play(Game):
 
     def enter_shop(self) -> None:
         """From where the ship's first deck starts to Persephone's room, behind the left stairs."""
-        self.walk((20, 22), (13, 22), (9, 26), (4, 28), (1, 29))
-        for _ in range(10):
-            if self.position()[1] > 100:  # her room is far above the deck
-                time.sleep(2)
-                return
-            self.push(-2, 1.5)
+        self.walk((20, 22), (13, 22), (9, 26))
+        for _ in range(5):  # crates stand on both sides of the door, and the camera only roughly tells where one is
+            self.walk((4, 28), near=1.5)
+            for degrees in (100, 100, 130, 130, 150, 170, 150, 170):
+                self.push(math.cos(math.radians(degrees)), math.sin(math.radians(degrees)), 400)
+                if self.position()[1] > 100:  # her room is far above the deck
+                    time.sleep(2)
+                    return
         raise Timeout("didn't get into Persephone's room")
 
     def open_shop(self) -> str:

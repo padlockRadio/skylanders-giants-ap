@@ -26,7 +26,7 @@ def expect(ok: bool, text: str) -> None:
         raise AssertionError(text)
 
 
-@test()
+@test(seconds=220)
 def padlocks(g: Play, server: Program) -> str:
     """Persephone's list shows Chill's upgrades locked while none of their items has arrived."""
     g.enter_shop()
@@ -40,7 +40,7 @@ def padlocks(g: Play, server: Program) -> str:
     return f"{len(locked)} upgrades locked"
 
 
-@test()
+@test(seconds=220)
 def gold_survives_shop(g: Play, server: Program) -> str:
     """Gold sent by the server shows, and is still there in the shop and after leaving it."""
     before = int(g.gold())
@@ -113,16 +113,16 @@ def hat_box_stays(g: Play, server: Program) -> str:
     """A hat that arrived before its box was opened doesn't take the box away: it is still a check. This is
     the mod's answer when the box asks; nobody walks there to see or open it."""
     box = "hat box (hat 56)"  # the Police Siren Hat's, Junkyard Isles
-    before = g.pickups("Level_214")
+    before = g.pickups("Level_214", 3)
     expect(before.get(box) is False, f"before the hat came: {before}")
     server.write("/send CycleTest Police Siren Hat")
     g.received("Police Siren Hat")
-    after = g.pickups("Level_214")
+    after = g.pickups("Level_214", 3)
     expect(after.get(box) is False, f"after the hat came: {after}")
     return "the box of the Police Siren Hat is still there with the hat received"
 
 
-@test(needs_test_build=True)
+@test(needs_test_build=True, seconds=220)
 def one_hit_wins(g: Play, server: Program) -> str:
     """The test build's "onehit" beats an enemy in one hit and leaves the Skylander alone. It is what lets a
     test get past fights; it says nothing about the fights themselves."""
@@ -146,7 +146,7 @@ def one_hit_wins(g: Play, server: Program) -> str:
     return f"{hits} beaten in one hit, the Skylander unhurt"
 
 
-@test()
+@test(seconds=220)
 def knockout_restart(g: Play, server: Program) -> str:
     """A Skylander knocked out by an enemy, then the game's own "Restart Chapter": the mod counts the fall and
     the game over, and the chapter starts over with the same Skylander fit to play. Its health is set to 1
@@ -176,13 +176,13 @@ def knockout_restart(g: Play, server: Program) -> str:
 @test()
 def replayed_pickups(g: Play, server: Program) -> str:
     """What was found in an earlier sitting stays away on a replay; what wasn't is still there."""
-    before = g.pickups("Level_201")
+    before = g.pickups("Level_201", 5)
     found = {"hat box (hat 55)", "Winged Sapphire", "Legendary Treasure"}
     left = {"hat box (hat 69)", "Luck-O-Tron Wheel"}
     expect(found | left <= set(before) and not any(before.values()), f"before: {before}")
     g.found_earlier("2208100025\tRumbletown: Legendary Treasure\n2208100027\tRumbletown: Winged Sapphire\n"
                     "2208100029\tRumbletown: Hat 1\n", "Level_201\t55\tRumbletown: Hat 1\n")
-    after = g.pickups("Level_201")
+    after = g.pickups("Level_201", 5)
     expect({n for n, gone in after.items() if gone} == found, f"after: {after}")
     return "Hat 1, Winged Sapphire and Legendary Treasure gone, Hat 2 and Luck-O-Tron Wheel still there"
 
