@@ -17,6 +17,7 @@
 #include <atomic>
 #include <chrono>
 #include <cstring>
+#include <iterator>
 #include <mutex>
 #include <string>
 #include <string_view>
@@ -175,12 +176,17 @@ thread_local bool g_saved_set = false;       // the macro writes
 
 // A parameter of a collection macro being bound on this thread, for the value store hook
 // (CollectionValueStored), which sees its evaluated value right after.
-enum Role : uint8_t { kNoRole = 0, kRoleId, kRoleCollected };
+enum Role : uint8_t { kNoRole = 0, kRoleId, kRolePart, kRoleCollected };
 struct Pending {
   Kind kind = kUnknown;
   Role role = kNoRole;
 };
 thread_local Pending g_pending;
+
+// The ship part a Legendary Treasure question is about ("check id", bound before its "collected"), or -1 where
+// it goes by the adventure's title instead. The Dread-Yacht's ship menu asks for each part this way.
+thread_local int32_t g_ship_part = -1;
+constexpr int32_t kShipPartCount = int32_t(std::size(kShipParts));  // the ids after these: the ship's first parts
 
 // Whether the "collected" question about to come is a pickup's own, asked when it appears in its level (or
 // the level's list of goals about it), from what the macro is given: the same in all 20 level files. The
@@ -337,12 +343,14 @@ void CollectionParameterValue(uint8_t* base, uint32_t param, uint32_t value) {
   if (!Enabled() || !GuestHeap(param) || !GuestHeap(value)) return;
   static constexpr char kCollected[] = "collected";
   static constexpr char kHatId[] = "hat id";
+  static constexpr char kCheckId[] = "check id";
   static constexpr char kVal[] = "val";
   const uint32_t name = LoadBE<uint32_t>(base + param + 0x1C) & ~1u;
   if (!GuestHeap(name)) return;
   Role role = kNoRole;
   if (base[name] == 'c' && std::memcmp(base + name, kCollected, sizeof(kCollected)) == 0) role = kRoleCollected;
   if (base[name] == 'h' && std::memcmp(base + name, kHatId, sizeof(kHatId)) == 0) role = kRoleId;
+  if (base[name] == 'c' && std::memcmp(base + name, kCheckId, sizeof(kCheckId)) == 0) role = kRolePart;
   if (g_saved_value != kSavedOther && base[name] == 'v' && std::memcmp(base + name, kVal, sizeof(kVal)) == 0) {
     g_binding_value = true;
     if (g_saved_value == kSavedGold && g_saved_set) {
@@ -384,6 +392,11 @@ void CollectionParameterValue(uint8_t* base, uint32_t param, uint32_t value) {
     g_pending = {kind, role};
     return;
   }
+  if (role == kRolePart) {
+    g_ship_part = -1;
+    if (kind == kLegendaryTreasure) g_pending = {kind, role};
+    return;
+  }
   g_pending = {kind, role};
   // The value: a literal (a ValueRHSVariant's stack with no items, its literal at +0x20).
   const uint32_t stack = LoadBE<uint32_t>(base + value + 8);
@@ -391,6 +404,8 @@ void CollectionParameterValue(uint8_t* base, uint32_t param, uint32_t value) {
   const int32_t literal = int32_t(LoadBE<uint32_t>(base + stack + 0x20));
   if (literal < 1) return;
   g_pending = {};  // a pickup: nothing to answer
+  // The ship menu giving the ship the parts it starts with: no treasure, and the game may keep it.
+  if (kind == kLegendaryTreasure && std::exchange(g_ship_part, -1) >= kShipPartCount) return;
   g_pickup_asks = false;
   // Every collectible is only a check (0.0.12): its save write is left out, so the game's collection
   // fills in only from the items received (CollectionValueStored), not from what was picked up.
@@ -410,6 +425,7 @@ void CollectionParameterBound(uint8_t* base, uint32_t param) {
   static constexpr char kTitle[] = "adventure title";
   static constexpr char kChampion[] = "champion name";
   const bool title = base[name] == 'a' && std::memcmp(base + name, kTitle, sizeof(kTitle)) == 0;
+  if (title) g_ship_part = -1;
   if (title || (base[name] == 'c' && std::memcmp(base + name, kChampion, sizeof(kChampion)) == 0)) {
     const uint32_t stack = LoadBE<uint32_t>(base + param + 0x30);
     g_pickup_asks = title ? FirstItemName(base, stack, 8) == "Current Adventure Title"
@@ -573,14 +589,20 @@ void CollectionValueStored(uint8_t* base, uint32_t cell, uint32_t type, uint32_t
     g_hat_id_known = true;
     return;
   }
+  if (pending.role == kRolePart) {
+    g_ship_part = value;
+    return;
+  }
   // "collected" -1 asks whether the pickup is collected (whether to show it). A checked one says yes:
   // the value becomes 1, so the macro takes its set path, whose save is left out (SkipMacro), and the
   // script sees "collected".
+  const int32_t ship_part = pending.kind == kLegendaryTreasure ? std::exchange(g_ship_part, -1) : -1;
   if (value != -1 || REXCVAR_GET(archipelago_keep_local_rewards)) return;
   // The game asks the same question for its collection screens, its hat menu and its accolades: answered
   // "collected" there, a checked pickup gave Achievement: Hint Scholar after one Story Scroll and a hat
   // before its item came (before 0.0.12). So only the pickup itself is told, in its own level, and stays
-  // away on a replay (0.0.19); elsewhere only a hat whose item arrived is "collected".
+  // away on a replay (0.0.19); elsewhere only a hat, or a part in the ship menu, whose item arrived is
+  // "collected".
   const bool pickup_asks = std::exchange(g_pickup_asks, false);
   const bool found = pickup_asks && FoundHere(pending.kind);
   if (pickup_asks && ChapterOfLevel(CurrentLevel())) {
@@ -593,6 +615,18 @@ void CollectionValueStored(uint8_t* base, uint32_t cell, uint32_t type, uint32_t
     StoreBE<uint32_t>(base + cell, 1u);
     // The next save write is this answer's own.
     g_hold_save_until = std::chrono::steady_clock::now() + std::chrono::milliseconds(500);
+    return;
+  }
+  // The ship menu (0.0.27): a part can be put on the ship once its treasure's item arrived. The Dragon Engine
+  // opens Hatterson's shop.
+  if (ship_part >= 0 && ship_part < kShipPartCount) {
+    if (!HasItem(kShipParts[ship_part])) return;
+    StoreBE<uint32_t>(base + cell, 1u);
+    g_hold_save_until = std::chrono::steady_clock::now() + std::chrono::milliseconds(50);
+    static std::array<std::atomic<bool>, std::size(kShipParts)> told{};
+    if (!told[ship_part].exchange(true)) {
+      REXLOG_INFO("Archipelago: \"{}\" arrived, so the ship menu is told ship part {} is collected", kShipParts[ship_part], ship_part);
+    }
     return;
   }
   if (pending.kind != kHat) return;

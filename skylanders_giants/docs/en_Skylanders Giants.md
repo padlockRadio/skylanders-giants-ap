@@ -73,7 +73,8 @@ few; then that many variants, picked at random, start unlocked.
 Picking up a collectible sends its check and nothing else: the game's collection, its hat menu and the
 accolades that count collectibles fill in only from items received. Received gold is added to
 your Skylander's own, in the shops too, and received XP to your next XP award. Boosts raise all gold and
-XP by 1% each. A received hat shows in the hat menu, found, bought or not; a shop keeps selling a hat until you buy it there. The other
+XP by 1% each. A received hat shows in the hat menu, found, bought or not; a shop keeps selling a hat until you buy it there. A received
+Legendary Treasure of the story chapters can be put on the ship, in the ship menu on the Dread-Yacht. The other
 collectibles don't show in the game yet; Legendary Treasures count toward the Legendary Treasures goal.
 
 ## How does logic work?
@@ -85,9 +86,11 @@ order you find them, so "Chest 2" is in logic once any two chests are. Drill-X's
 needs all of that chapter's zones: there are two, one behind a gate.
 
 On the Dread-Yacht, Auric needs Chapter 2 finished. Hatterson's shop opens only with the Dragon Engine, the
-Legendary Treasure of Kaos' Castle, on the ship. The game may not get it from the multiworld yet, so
-neither Hatterson's hats nor the achievements that count collected treasures, scrolls, hats or Soul Gems
-ever hold an item anyone needs to go on.
+Legendary Treasure of Kaos' Castle, on the ship: once that item arrives, put it on in the ship menu.
+Finding the treasure in the chapter is only a check. Four achievements count the items you received, not
+what you picked up: Seeker Adept (10 Legendary Treasures), Hint Scholar (10 Story Scrolls), Fashionista (10
+hats) and Soul Surfer (the Soul Gems of Tree Rex and Jet-Vac). They are sent as soon as the last of them
+arrives. Fashionista never holds an item anyone needs to go on.
 
 Your two starting Skylanders are random and need not match Chapter 1's gates. Kaos needs the number of Skylanders set in Skylanders Needed for
 Kaos (logic only).

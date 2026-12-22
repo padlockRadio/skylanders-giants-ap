@@ -1,7 +1,7 @@
 from BaseClasses import Location
 
 from .data.achievements import ACHIEVEMENTS, achievement_location
-from .data.levels import ARENAS, HEROIC_CHALLENGES, HUB_SKYSTONES, PACKS, SHOP_HATS, SKYSTONES, STORY, Chapter, late_hats
+from .data.levels import ARENAS, HEROIC_CHALLENGES, HUB_SKYSTONES, PACKS, SHOP_HATS, SKYSTONES, STORY, Chapter, late_chests, late_hats
 from .items import CHARACTERS, FIGURES, GAME, new_in_giants, upgrade_slots
 
 BASE_ID = 2_208_100_000
@@ -55,10 +55,11 @@ def upgrade_locations(owner: str, slots: list[str]) -> list[str]:
 def _all_location_names() -> list[str]:
     names: list[str] = []
     late = [f"{c.name}: Hat {k}" for c in STORY + PACKS for k in late_hats(c)]
+    late_chest_names = [f"{c.name}: Chest {k}" for c in STORY + PACKS for k in late_chests(c)]
     late_opponents = [n for c in STORY for n in skystones_locations(c.name)[c.skystones:]]
     for c in STORY + PACKS:
         for key, kind in chapter_locations(c).items():
-            names += [n for n in kind if n not in late and n not in late_opponents]
+            names += [n for n in kind if n not in late + late_opponents + late_chest_names]
     names += HUB_SKYSTONES_LOCATIONS + RETIRED_LOCATIONS + HEROIC_LOCATIONS + ARENA_LOCATIONS
     names += ACHIEVEMENT_LOCATIONS
     owners = [(ch, [f for f in FIGURES if f.character == ch]) for ch in CHARACTERS]
@@ -72,6 +73,7 @@ def _all_location_names() -> list[str]:
     names += [shop_hat_location(shop, hat) for shop, hats in SHOP_HATS.items() for hat, _ in hats]  # 0.0.15
     names += [f"{ch}: Soul Gem Upgrade" for ch in CHARACTERS]  # 0.0.23: the Spyro's Adventure ones; the rest are above
     names += late_opponents  # 0.0.24
+    names += late_chest_names  # 0.0.27
     return list(dict.fromkeys(names))
 
 

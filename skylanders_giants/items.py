@@ -206,8 +206,10 @@ def classification(name: str, legendary_goal: bool) -> ItemClassification:
     if name in CHAPTER_UNLOCKS or name in (PROGRESSIVE_CHAPTER, LEVEL_CAP_ITEM):
         return ItemClassification.progression
     if name.startswith("Legendary Treasure ("):
-        # Only the story's treasures count toward the Legendary Treasures goal.
-        return ItemClassification.progression if legendary_goal and name in STORY_TREASURES else ItemClassification.useful
+        # Only the story's treasures count toward the Legendary Treasures goal. Kaos' Castle's is the Dragon
+        # Engine, which opens Hatterson's shop.
+        needed = name == legendary_treasure_item(STORY[8].name) or legendary_goal and name in STORY_TREASURES
+        return ItemClassification.progression if needed else ItemClassification.useful
     if name.startswith(("Progressive Upgrade", "Wow Pow (")):
         return ItemClassification.progression  # the shop's tiers are gated by them
     if name in HAT_ITEMS:

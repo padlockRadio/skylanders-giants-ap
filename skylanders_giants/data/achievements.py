@@ -1,8 +1,8 @@
 """The game's 45 Xbox 360 achievements (ids 200-244, from its own XDBF table as the game writes it to
 Pictures\\Giants\\achievements.txt), for Achievementsanity. Each is a check named "Achievement: <name>";
 `kind` and `arg` say what it needs, `hard` marks the ones that take skill, luck or a long grind
-(they only ever hold filler). The ones of COUNTS_COLLECTION never hold progression: the mod keeps
-pickups out of the game's collection and only gives it hats, by their items, so they may never unlock."""
+(they only ever hold filler). The game's own count of collected things doesn't include pickups, which are
+only checks, so the mod sends the kinds of COUNTS_ITEMS itself once the items arrived (0.0.27)."""
 from dataclasses import dataclass
 
 
@@ -16,7 +16,8 @@ class Achievement:
     hard: bool = False
 
 
-COUNTS_COLLECTION = ("soul_gems", "treasures", "scrolls", "hats")  # kinds
+COUNTS_ITEMS = ("soul_gems", "treasures", "scrolls", "hats")  # kinds
+SOUL_SURFER = ("Tree Rex", "Jet-Vac")  # whose Soul Gems Soul Surfer asks for
 
 ACHIEVEMENTS = (
     Achievement(200, "Rumbletown Ranger", "chapter", 3),
@@ -57,7 +58,7 @@ ACHIEVEMENTS = (
     Achievement(235, "Keepin' Cool", "chapter_clear", 16, hard=True),
     Achievement(236, "Skystones Strategist", "chapter", 4, hard=True),
     Achievement(237, "Clean Jersey", "late", hard=True),
-    Achievement(238, "Soul Surfer", "soul_gems"),  # Tree Rex (chapter 12) and Jet-Vac (chapter 14)
+    Achievement(238, "Soul Surfer", "soul_gems"),  # SOUL_SURFER
     Achievement(239, "Seeker Adept", "treasures", 10),
     Achievement(240, "Hint Scholar", "scrolls", 10),
     Achievement(241, "Fashionista", "hats", 10),

@@ -373,6 +373,42 @@ int main(int argc, char** argv) {
   EXPECT(SaveVal("pp_Hat", 27) == 27);
   EXPECT(Collection("Hat Collectable", -1, 26) == 1);
   EXPECT(Collection("Hat Collectable", -1, 26, "item def") == -1);
+  // The ship menu: a part is there once its treasure arrived (part 1, Kaos' Castle's, is the Dragon Engine),
+  // and the parts the ship starts with (16 on) are left to the game.
+  const auto ShipPart = [&](int32_t part, int32_t collected) {
+    const uint32_t macro = Macro("Save - Collection Get/Set - Legendary Treasure ");
+    g_events.macro_used(macro);
+    Bind(Variable("check id", macro), part < 0 ? Stack(0, part) : Stack(Variable("part scr")), part);
+    return Bind(Variable("collected", macro), Stack(0, collected), collected);
+  };
+  const uint32_t save_macro = Macro("Save - Collection Get/Set Internal");
+  std::this_thread::sleep_for(std::chrono::milliseconds(60));
+  EXPECT(ShipPart(1, -1) == -1);
+  EXPECT(events.macro_used(save_macro) == 0);
+  EXPECT(ShipPart(16, 1) == 1);
+  EXPECT(events.macro_used(save_macro) == 0);
+  {
+    std::ofstream items(capped / "items.txt", std::ios::app);
+    items << "4\t5\tLegendary Treasure (Kaos' Castle)\tFriend\tSomewhere\t1\n";
+    for (int k = 0; k < 8; ++k) items << 5 + k << "\t" << 6 + k << "\tLegendary Treasure (Test " << k << ")\tFriend\tSomewhere\t0\n";
+    items << "13\t14\tSoul Gem (Tree Rex)\tFriend\tSomewhere\t0\n";
+  }
+  for (int i = 0; i < 40 && ShipPart(1, -1) != 1; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(100));
+  EXPECT(ShipPart(1, -1) == 1);
+  EXPECT(events.macro_used(save_macro) == 1);  // told, never saved
+  EXPECT(ShipPart(0, -1) == -1);
+  EXPECT(ShipPart(-1, -1) == -1);  // asked by title: the accolades
+  EXPECT(events.macro_used(save_macro) == 0);
+
+  // The achievements that count collected things go by the items: the tenth treasure, the second Soul Gem.
+  EXPECT(Checks().find("Achievement: Seeker Adept") == std::string::npos);
+  EXPECT(Checks().find("Achievement: Soul Surfer") == std::string::npos);
+  { std::ofstream(capped / "items.txt", std::ios::app) << "14\t15\tLegendary Treasure (Test 8)\tFriend\tSomewhere\t0\n15\t16\tSoul Gem (Jet-Vac)\tFriend\tSomewhere\t0\n"; }
+  for (int i = 0; i < 40 && Checks().find("Achievement: Soul Surfer") == std::string::npos; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(100));
+  EXPECT(Checks().find("Achievement: Soul Surfer") != std::string::npos);
+  EXPECT(Checks().find("Achievement: Seeker Adept") != std::string::npos);
+  EXPECT(Checks().find("Achievement: Hint Scholar") == std::string::npos);
+  EXPECT(Checks().find("Achievement: Fashionista") == std::string::npos);
   g_level = "Level_213_Tutotial";
 
   // A hat box: a check, its pop-up left out and its "Equip hat?" (stage 1) passed over with the answer

@@ -20,7 +20,7 @@ def main():
     pkg.__path__ = [str(core / "worlds")]
     sys.modules["worlds"] = pkg
     from worlds.skylanders_giants import items, locations  # noqa: E402
-    from worlds.skylanders_giants.data.levels import HAT_IDS, HEROIC_CHALLENGES, HUB_SKYSTONES, PACKS, SHOP_HATS, SKYSTONES, STORY  # noqa: E402
+    from worlds.skylanders_giants.data.levels import HAT_IDS, HEROIC_CHALLENGES, HUB_SKYSTONES, PACKS, SHIP_PARTS, SHOP_HATS, SKYSTONES, STORY  # noqa: E402
     from worlds.skylanders_giants.data.achievements import ACHIEVEMENTS  # noqa: E402
     import json
     version = json.loads((Path(locations.__file__).parent / "archipelago.json").read_text())["world_version"]
@@ -70,6 +70,9 @@ def main():
         lines += [f"    {{{hat_id}, {cstr(items.hat_item(chapter, k))}, \"\"}}," for k, hat_id in enumerate(ids, 1)]
     for shop, hats in SHOP_HATS.items():
         lines += [f"    {{{fig - 1}, {cstr(hat)}, {cstr(locations.shop_hat_location(shop, hat))}}}," for hat, fig in hats]
+    lines += ["};", "", "// The Legendary Treasure item of each ship part, by its id in the ship menu (levels.py SHIP_PARTS).",
+              "inline constexpr const char* kShipParts[] = {"]
+    lines += [f"    {cstr(items.legendary_treasure_item(STORY[number - 1].name))}," for number in SHIP_PARTS]
     lines += ["};", "", "struct Challenge {", "  const char* level;  // the level file", "  const char* location;", "};", "",
               "// The Heroic Challenges (levels.py HEROIC_CHALLENGES).",
               "inline constexpr Challenge kChallenges[] = {"]

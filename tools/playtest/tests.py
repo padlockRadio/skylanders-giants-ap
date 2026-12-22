@@ -185,3 +185,24 @@ def replayed_pickups(g: Play, server: Program) -> str:
     after = g.pickups("Level_201")
     expect({n for n, gone in after.items() if gone} == found, f"after: {after}")
     return "Hat 1, Winged Sapphire and Legendary Treasure gone, Hat 2 and Luck-O-Tron Wheel still there"
+
+
+@test()
+def collection_achievements(g: Play, server: Program) -> str:
+    """Seeker Adept and Soul Surfer are sent by the mod once the items they count have arrived, not before.
+    The game's own medal isn't looked at."""
+    def sent(name: str) -> bool:
+        return f'check "Achievement: {name}"' in g.since(start)
+    start = g.size()
+    chapters = ("Time of the Giants", "Junkyard Isles", "Rumbletown", "Cutthroat Carnival", "Glacier Gully",
+                "Secret Vault of Secrets", "Wilikin Village", "Troll Home Security", "Aerial Attack!", "Molekin Mountain")
+    for chapter in chapters[:9]:
+        server.write(f"/send CycleTest Legendary Treasure ({chapter})")
+    server.write("/send CycleTest Soul Gem (Tree Rex)")
+    g.received("Soul Gem (Tree Rex)")
+    expect(not sent("Seeker Adept") and not sent("Soul Surfer"), "sent before the last item came")
+    server.write(f"/send CycleTest Legendary Treasure ({chapters[9]})")
+    server.write("/send CycleTest Soul Gem (Jet-Vac)")
+    g.received("Soul Gem (Jet-Vac)")
+    expect(sent("Seeker Adept") and sent("Soul Surfer"), "not sent with the last item there")
+    return "both sent with the last item they count"

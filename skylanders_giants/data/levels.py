@@ -30,17 +30,16 @@ class Chapter:
 
 STORY = (
     Chapter(1, "Time of the Giants", "Level_213_Tutotial", 3, 4, 1, 1, 1, "Shroomboom", 0, ("Air", "Undead", "Life")),
-    Chapter(2, "Junkyard Isles", "Level_214_Tutotial_2", 2, 3, 1, 1, 1, "Hot Head", 1, ("Earth", "Fire")),
-    Chapter(3, "Rumbletown", "Level_201", 2, 3, 1, 1, 1, "Hot Dog", 1, ("Undead", "Life")),
+    Chapter(2, "Junkyard Isles", "Level_214_Tutotial_2", 2, 4, 1, 1, 1, "Hot Head", 1, ("Earth", "Fire")),
+    Chapter(3, "Rumbletown", "Level_201", 2, 4, 1, 1, 1, "Hot Dog", 1, ("Undead", "Life")),
     Chapter(4, "Cutthroat Carnival", "Level_205_PirateCards", 2, 4, 1, 1, 1, "Swarm", 1, ("Air", "Undead")),
     Chapter(5, "Glacier Gully", "Level_208_Ice", 2, 4, 1, 1, 1, "Thumpback", 1, ("Fire", "Magic")),
     Chapter(6, "Secret Vault of Secrets", "Level_209_GiantRobot", 2, 4, 1, 1, 1, "Bouncer", 1, ("Tech",)),
     Chapter(7, "Wilikin Village", "Level_210_TheVillage", 2, 4, 1, 1, 1, "Pop Fizz", 2, ("Earth",)),
-    Chapter(8, "Troll Home Security", "Level_206", 2, 3, 1, 1, 1, "Crusher", 2, ("Water",)),
+    Chapter(8, "Troll Home Security", "Level_206", 2, 4, 1, 1, 1, "Crusher", 2, ("Water",)),
     Chapter(9, "Kaos' Castle", "Level_215_Enter_Arkus", 2, 4, 1, 1, 1, "Ninjini", 1, ("Magic", "Tech")),
     Chapter(10, "Aerial Attack!", "Level_212_Defend_the_Ship", 2, 4, 1, 1, 1, "Fright Rider", 0, ("Air", "Water")),
-    # The scan found one chest here; to be checked in game.
-    Chapter(11, "Drill-X's Big Rig", "Level_203_The_Machine", 2, 1, 1, 1, 1, "Sprocket", 1, ("Earth", "Life")),
+    Chapter(11, "Drill-X's Big Rig", "Level_203_The_Machine", 2, 4, 1, 1, 1, "Sprocket", 1, ("Earth", "Life")),
     Chapter(12, "Molekin Mountain", "Level_200", 2, 4, 1, 1, 1, "Tree Rex", 1, ("Undead", "Tech")),
     Chapter(13, "The Oracle", "Level_204_Choices", 2, 4, 1, 1, 1, "Eye-Brawl", 1, ()),
     Chapter(14, "The Autogyro Adventure", "Level_202_ArkeyanCopter", 2, 4, 1, 1, 1, "Jet-Vac", 1, ("Undead", "Water")),
@@ -57,7 +56,7 @@ PACKS = (
     Chapter(0, "Empire of Ice", "Level_003_Catapult", 2, 4, 1, 1, 0, None, 0, ("Undead",), "Empire of Ice"),
     Chapter(0, "Pirate Seas", "Level_008_IslandTown", 2, 4, 1, 1, 0, None, 0, ("Life",), "Pirate Seas"),
     Chapter(0, "Darklight Crypt", "Level_036_Haunted_Expansion", 2, 1, 0, 1, 0, None, 0, ("Fire",), "Darklight Crypt"),
-    Chapter(0, "Dragon's Peak", "Level_046_Dragon_Expansion", 2, 1, 0, 1, 0, None, 0, ("Air",), "Dragon's Peak"),
+    Chapter(0, "Dragon's Peak", "Level_046_Dragon_Expansion", 2, 4, 0, 1, 0, None, 0, ("Air",), "Dragon's Peak"),
 )
 
 # The hat counts of APWorld 0.0.8 and before, by level file. Hats past these were found later; their item
@@ -193,9 +192,8 @@ WOW_POW_TIER = 9
 # each pickup stands) and compared with a published walkthrough (darkspyro.net/giants). A need is left out
 # only where both have the pickup outside the gate; where they differ or one is unclear it is kept (marked
 # "kept"). Chests and hats are listed one entry per pickup: the game fills "Chest 1", "Chest 2"... in the
-# order they are opened, so "Chest k" needs any k of them. The levels hold more chests than there are
-# locations in Chapters 2, 3, 8 and 11 and Dragon's Peak, 4 in each: all of them count. A kind a chapter
-# does not list here needs every zone of the chapter and a Giant.
+# order they are opened, so "Chest k" needs any k of them. A kind a chapter does not list here needs every
+# zone of the chapter and a Giant.
 NONE: tuple[str, ...] = ()
 PICKUP_NEEDS: dict[str, dict[str, tuple[tuple[str, ...], ...]]] = {
     "Time of the Giants": {
@@ -371,6 +369,23 @@ SKYSTONES_NEEDS: dict[str, tuple[tuple[str, ...], ...]] = {
 NOT_IN_LEVEL = frozenset({("Empire of Ice", "legendary_treasure"), ("Pirate Seas", "legendary_treasure")})
 
 
+# Chests found in 0.0.26 in the levels' data, after their chapters had ids for fewer: the number that had one
+# before 0.0.27. The others' ids come last (locations.py).
+FIRST_CHESTS = {"Junkyard Isles": 3, "Rumbletown": 3, "Troll Home Security": 3, "Drill-X's Big Rig": 1, "Dragon's Peak": 1}
+
+
+def late_chests(c: Chapter) -> range:
+    return range(FIRST_CHESTS.get(c.name, c.chests) + 1, c.chests + 1)
+
+
+# The chapter whose Legendary Treasure is the ship part with this id, in the Dread-Yacht's ship menu ("check
+# id" of the game's Legendary Treasure macro; 16-18 are the parts the ship starts with). From the disc's
+# Ship_Part_<id> models: engines, mastheads, paints and roofs, each in the order propeller, dragon, skull,
+# eagle. Part 1 is the Dragon Engine for certain: the only one of the type Hatterson's door looks for. The
+# paints' order is taken from the others'.
+SHIP_PARTS = (11, 9, 15, 7, 14, 16, 4, 12, 8, 5, 6, 1, 2, 13, 10, 3)
+
+
 def has_treasure(c: Chapter) -> bool:
     return bool(c.legendary_treasures) and (c.name, "legendary_treasure") not in NOT_IN_LEVEL
 
@@ -419,7 +434,7 @@ HAT_IDS: dict[str, tuple[int, ...]] = {c: tuple(fig - 1 for _, fig in hats) for 
 # as HATS. Auric also sells the Napoleon Hat in Lost City of Arkus; it counts where it is sold first.
 # On the Dread-Yacht both shops have all of their hats from the first visit on, but Hatterson's door (the
 # Galley) opens only with the Dragon Engine on the ship, Kaos' Castle's Legendary Treasure ("Galley_Blocker"
-# in Level_Hub_2_Stage_1-4, read 2026-12-22).
+# in Level_Hub_2_Stage_1-4, read 2026-12-22). The ship menu, there in all four, offers it once its item arrived.
 HUB_AURIC, HATTERSON = "Dread-Yacht: Auric's Shop", "Dread-Yacht: Hatterson's Shop"
 SHOP_HATS: dict[str, tuple[tuple[str, int], ...]] = {
     "Junkyard Isles": (("Cowboy Hat", 22), ("Plunger Head", 32), ("Kufi Hat", 91)),

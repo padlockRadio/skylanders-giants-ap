@@ -294,6 +294,24 @@ void PollSession() {
   }
 }
 
+// The achievements that count collected things (data/achievements.py COUNTS_ITEMS): the game's own count
+// doesn't include the pickups, which are only checks, so these go by the items received (0.0.27). The client
+// leaves out a check its seed doesn't have.
+void CheckCounted(const std::unordered_map<std::string, int>& counts) {
+  constexpr int kNeeded = 10;
+  const auto have = [&](const char* item) { return counts.count(item) != 0; };
+  int treasures = 0, scrolls = 0, hats = 0;
+  for (const auto& [name, count] : counts) {
+    treasures += name.starts_with("Legendary Treasure (");
+    scrolls += name.starts_with("Story Scroll (");
+  }
+  for (const HatId& h : kHatIds) hats += have(h.item);
+  if (treasures >= kNeeded) Check("Achievement: Seeker Adept");
+  if (scrolls >= kNeeded) Check("Achievement: Hint Scholar");
+  if (hats >= kNeeded) Check("Achievement: Fashionista");
+  if (have("Soul Gem (Tree Rex)") && have("Soul Gem (Jet-Vac)")) Check("Achievement: Soul Surfer");
+}
+
 void PollItems(std::vector<Popup>& popups) {
   const fs::path path = g->folder / "items.txt";
   const Stamp stamp = StampOf(path);
@@ -328,6 +346,7 @@ void PollItems(std::vector<Popup>& popups) {
     fresh.push_back(std::move(p));
   }
   for (Popup& p : fresh) Push(popups, std::move(p));
+  CheckCounted(counts);
   int64_t gold = 0, xp = 0;
   for (const auto& [name, count] : counts) {
     gold += AmountIn(name, "Gold (") * count;

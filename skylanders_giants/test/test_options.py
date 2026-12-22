@@ -95,7 +95,7 @@ class TestHats(unittest.TestCase):
     def test_checks_added_only_as_needed(self) -> None:
         def count(options: dict, label: str) -> int:
             return sum(label in loc.name for loc in generate([options], 1).get_locations(1))
-        self.assertEqual([count({}, ": Chest "), count({}, "Achievement: ")], [68, 26])
+        self.assertEqual([count({}, ": Chest "), count({}, "Achievement: ")], [77, 17])
         giants = {"figure_pool": 1}
         self.assertEqual([count(giants, ": Chest "), count(giants, "Achievement: ")], [49, 0])
 
@@ -108,12 +108,15 @@ class TestHats(unittest.TestCase):
         # Chapters 1 and 2 are open from the start, and with them the Dread-Yacht.
         name = "Junkyard Isles: Auric's Shop: Cowboy Hat"
         self.assertTrue(multiworld.get_location(name, 1).can_reach(state), name)
-        # Hatterson's door opens with the Dragon Engine, Kaos' Castle's Legendary Treasure (0.0.26), and
-        # nothing a seed needs lies there.
+        # Hatterson's door opens with the Dragon Engine, once its item arrived (0.0.27).
         straw = multiworld.get_location("Dread-Yacht: Hatterson's Shop: Straw Hat", 1)
         self.assertFalse(straw.can_reach(state))
-        self.assertFalse(straw.item_rule(world.create_item("Progressive Chapter Unlock")))
-        self.assertTrue(straw.item_rule(world.create_item(world.get_filler_item_name())))
+        engine = world.create_item("Legendary Treasure (Kaos' Castle)")
+        self.assertTrue(engine.advancement)
+        with_engine = state.copy()
+        with_engine.collect(engine, prevent_sweep=True)
+        self.assertTrue(straw.can_reach(with_engine))
+        self.assertTrue(straw.item_rule(world.create_item("Progressive Chapter Unlock")))
         for item in multiworld.itempool:
             if item.name != "Progressive Chapter Unlock":
                 state.collect(item, prevent_sweep=True)
@@ -305,6 +308,16 @@ class TestPickupNeeds(unittest.TestCase):
                     for n in need:
                         self.assertIn(n, set(c.zones) | {"Giant"}, f"{chapter} {kind}")
 
+    def test_every_chest_of_the_levels_is_a_check(self):
+        """0.0.27: 4 in each chapter and pack but Darklight Crypt (1), the later ones' ids after all others."""
+        from ..data.levels import PACKS, STORY, late_chests
+        from ..locations import LOCATION_NAME_TO_ID
+        for c in STORY + PACKS:
+            self.assertEqual(c.chests, 1 if c.name == "Darklight Crypt" else 4, c.name)
+        late = [LOCATION_NAME_TO_ID[f"{c.name}: Chest {k}"] for c in STORY + PACKS for k in late_chests(c)]
+        self.assertEqual(len(late), 9)
+        self.assertEqual(sorted(late), sorted(LOCATION_NAME_TO_ID.values())[-9:])
+
     def test_every_gate_holds_something(self):
         """A gate no pickup needs is one the table forgot; every chapter with gates is in the table."""
         from ..data.levels import PACKS, PICKUP_NEEDS, STORY
@@ -474,13 +487,30 @@ class TestStonesanity(unittest.TestCase):
 
 
 class TestCollectionAchievements(unittest.TestCase):
-    def test_they_never_hold_progression(self) -> None:
-        from ..data.achievements import ACHIEVEMENTS, COUNTS_COLLECTION, achievement_location
+    def test_they_go_by_the_items_received(self) -> None:
+        """As the mod counts them (ap_bridge.cpp CheckCounted): ten different ones, or the two Soul Gems."""
+        from BaseClasses import CollectionState
+        from ..data.achievements import ACHIEVEMENTS, COUNTS_ITEMS
+        self.assertEqual(sum(a.kind in COUNTS_ITEMS for a in ACHIEVEMENTS), 4)
+        multiworld = generate([{"achievementsanity": True}], 1)
+        pool = {i.name for i in multiworld.itempool}
+        world = multiworld.worlds[1]
+        treasures, scrolls = ([n for n in sorted(pool) if n.startswith(p)] for p in ("Legendary Treasure (", "Story Scroll ("))
+        gems = ["Soul Gem (Tree Rex)", "Soul Gem (Jet-Vac)"]
+        for name, needed in (("Seeker Adept", treasures[:10]), ("Hint Scholar", scrolls[-10:]), ("Soul Surfer", gems)):
+            location = multiworld.get_location(f"Achievement: {name}", 1)
+            state = CollectionState(multiworld)
+            state.prog_items[1].clear()
+            self.assertEqual(len(needed), 2 if name == "Soul Surfer" else 10)
+            for item in needed:
+                self.assertFalse(location.can_reach(state), name)
+                state.collect(world.create_item(needed[0]), prevent_sweep=True)  # the same one again doesn't count
+                state.collect(world.create_item(item), prevent_sweep=True)
+            self.assertTrue(location.can_reach(state), name)
+
+    def test_fashionista_never_holds_progression(self) -> None:
         multiworld = generate([{"achievementsanity": True}], 1)
         world = multiworld.worlds[1]
-        names = [achievement_location(a) for a in ACHIEVEMENTS if a.kind in COUNTS_COLLECTION]
-        self.assertEqual(len(names), 4)
-        for name in names:
-            rule = multiworld.get_location(name, 1).item_rule
-            self.assertFalse(rule(world.create_item("Progressive Chapter Unlock")), name)
-            self.assertTrue(rule(world.create_item(world.get_filler_item_name())), name)
+        rule = multiworld.get_location("Achievement: Fashionista", 1).item_rule
+        self.assertFalse(rule(world.create_item("Progressive Chapter Unlock")))
+        self.assertTrue(rule(world.create_item(world.get_filler_item_name())))
