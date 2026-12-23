@@ -30,8 +30,13 @@ def expect(ok: bool, text: str) -> None:
 def padlocks(g: Play, server: Program) -> str:
     """Persephone's list shows Chill's upgrades locked while none of their items has arrived."""
     g.enter_shop()
-    log = g.open_shop()
-    locked = set(re.findall(r'"Chill: ([^"]+)" not open yet', log))
+    start = g.size()
+    g.open_shop()
+    for _ in range(10):  # the mod logs them up to a second or so after the list shows
+        locked = set(re.findall(r'"Chill: ([^"]+)" not open yet', g.since(start)))
+        if len(locked) >= 5:
+            break
+        time.sleep(0.5)
     g.shot("padlocks")
     for _ in range(2):
         g.tap("a", 0.8)  # buying a locked one must do nothing

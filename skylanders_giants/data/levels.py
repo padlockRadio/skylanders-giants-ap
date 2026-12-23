@@ -200,7 +200,9 @@ PICKUP_NEEDS: dict[str, dict[str, tuple[tuple[str, ...], ...]]] = {
         "hat": (("Life",), ("Air",), ("Undead",)),  # Flower Fairy, Turban, Paper Fast Food
         "chest": (NONE, ("Giant",), ("Giant",), ("Air",)),  # Turtle Falls, Ancient Mines, Hungry Depths, Windy Work Site
         "soul_gem": (("Giant",),),
-        "legendary_treasure": (NONE,),  # below the first chain's ledge, on the way (walked to in a play test, 0.0.28)
+        # Below the first chain's ledge on the way, not behind the Undead gate (walked to in a play test, 0.0.28).
+        # The way there has gates only a Giant can break (Dylan, 2026-12-22); every seed starts with one.
+        "legendary_treasure": (("Giant",),),
         "story_scroll": (NONE,),
         "winged_sapphire": (("Giant",),),
         "luck_o_tron": (("Giant",),),
