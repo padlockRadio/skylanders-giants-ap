@@ -153,7 +153,9 @@ class Play(Game):
 
     def player(self) -> int:
         """The Skylander on the portal: of its things in memory, the one the game shows and moves."""
-        for actor in self.actors(r"^\d{3}_\w+$"):
+        # a chapter's own things are named after it too: 203_Crusher_begining_a, in Drill-X's Big Rig
+        chapter = re.match(r"Level_(2\d\d)", self.where())
+        for actor in self.actors(rf"^(?!{chapter[1]}_)\d{{3}}_\w+$" if chapter else r"^\d{3}_\w+$"):
             seven, eight = struct.unpack(">2I", self.memory.read(actor.at + 28, 8))
             if seven == 8 and eight and self.memory.word(actor.at + 116):
                 return actor.at
