@@ -200,7 +200,7 @@ PICKUP_NEEDS: dict[str, dict[str, tuple[tuple[str, ...], ...]]] = {
         "hat": (("Life",), ("Air",), ("Undead",)),  # Flower Fairy, Turban, Paper Fast Food
         "chest": (NONE, ("Giant",), ("Giant",), ("Air",)),  # Turtle Falls, Ancient Mines, Hungry Depths, Windy Work Site
         "soul_gem": (("Giant",),),
-        "legendary_treasure": (("Undead",),),  # kept: Cursed Construction in the walkthrough, near The Planks in the data
+        "legendary_treasure": (NONE,),  # below the first chain's ledge, on the way (walked to in a play test, 0.0.28)
         "story_scroll": (NONE,),
         "winged_sapphire": (("Giant",),),
         "luck_o_tron": (("Giant",),),
@@ -382,8 +382,9 @@ def late_chests(c: Chapter) -> range:
 # id" of the game's Legendary Treasure macro; 16-18 are the parts the ship starts with). From the disc's
 # Ship_Part_<id> models: engines, mastheads, paints and roofs, each in the order propeller, dragon, skull,
 # eagle. Part 1 is the Dragon Engine for certain: the only one of the type Hatterson's door looks for. The
-# paints' order is taken from the others'.
-SHIP_PARTS = (11, 9, 15, 7, 14, 16, 4, 12, 8, 5, 6, 1, 2, 13, 10, 3)
+# paints go by their names instead (the pickup's text in each chapter against the menu's, 0.0.28):
+# Starry Night, Floral Reef, Stripes Ahoy, Fire Sail.
+SHIP_PARTS = (11, 9, 15, 7, 14, 16, 4, 12, 1, 5, 6, 8, 2, 13, 10, 3)
 
 
 def has_treasure(c: Chapter) -> bool:

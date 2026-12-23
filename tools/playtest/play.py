@@ -6,8 +6,10 @@ from __future__ import annotations
 
 import math
 import re
+import struct
 import time
 from pathlib import Path
+from typing import NamedTuple
 
 import hud
 from harness import DATA, Game
@@ -18,6 +20,19 @@ STRING_INFO, REFERENCE, VALUE_INFO = 0x820DD548, 0x820DF750, 0x820DF500
 PLAYER = 0x826710BC  # its +50 is what the camera follows (the player): x, y, z at +3C, the camera's pitch and yaw after
 HUB = "999_Level_Village"  # the scripts' name for "back to the ship"
 FIGURES = DATA.parent / "Figures" / "Giants"
+
+
+ACTOR = 0x820D83B0  # a thing in a level: +8 its name, +24 its place in the level's data, +3C its place now
+# Any class of thing with a place: its first word, then the scripts' own ways to read and set the place.
+THING = re.compile(rb"\x82[\x0c-\x0f][\x00-\xff]{2}(?=[\x00-\xff]{4}[\xb0-\xbf][\x00-\xff]{3}\x82\x18\x01\xb0\x82\x18\x05\x78)")
+
+
+class Actor(NamedTuple):
+    at: int
+    kind: int
+    name: str
+    start: tuple[float, float, float]  # in the level's data
+    now: tuple[float, float, float]
 
 
 class Timeout(Exception):
@@ -111,7 +126,54 @@ class Play(Game):
     def put(self, name: str, value: int) -> None:
         self.memory.put(self.variable(name), value)
 
+    def text(self, address: int) -> str:
+        data = self.memory.read(address & ~1, 64).split(b"\0")[0] if 0x40000000 <= address < 0xC0000000 else b""
+        return data.decode("latin1") if all(31 < c < 127 for c in data) else ""
+
+    def actors(self, name: str = "", kind: int | None = ACTOR) -> list[Actor]:
+        """The things in the level whose name fits that pattern: a map of the level, read in under a second."""
+        out = []
+        for start, data in self.memory.blocks():
+            if start < 0xB0000000:
+                continue
+            for m in THING.finditer(data):
+                i = m.start()
+                if i & 3 or i + 72 > len(data):
+                    continue
+                words = struct.unpack_from(">3I", data, i)
+                if kind and words[0] != kind:
+                    continue
+                called = self.text(words[2])
+                if re.search(name, called):
+                    out.append(Actor(start + i, words[0], called, struct.unpack_from(">3f", data, i + 36),
+                                     struct.unpack_from(">3f", data, i + 60)))
+        return out
+
     # --- getting around
+
+    def player(self) -> int:
+        """The Skylander on the portal: of its things in memory, the one the game shows and moves."""
+        for actor in self.actors(r"^\d{3}_\w+$"):
+            seven, eight = struct.unpack(">2I", self.memory.read(actor.at + 28, 8))
+            if (seven, eight) == (8, 100) and self.memory.word(actor.at + 116):
+                return actor.at
+        raise RuntimeError("no Skylander found in the level")
+
+    def here(self) -> tuple[float, float, float]:
+        """The Skylander's place, in the same numbers as actors()."""
+        if self._player is None or self.memory.word(self._player) != ACTOR or \
+                self.memory.read(self._player + 28, 8) != b"\0\0\0\x08\0\0\0\x64":
+            self._player = self.player()
+        return self.memory.floats(self._player + 60, 3)
+
+    _player: int | None = None
+
+    def warp(self, x: float, y: float, z: float) -> tuple[float, float, float]:
+        """Puts the Skylander there, a little above so that it lands; the game carries on from there."""
+        self.here()
+        self.memory.write(self._player + 60, struct.pack(">3f", x, y + 0.5, z))
+        time.sleep(1)
+        return self.here()
 
     def where(self) -> str:
         found = re.findall(r"Where: (\S+)", self.log_text())
@@ -126,7 +188,7 @@ class Play(Game):
         self.memory.put(names[0] + 4, self.memory.word(names[0] + 4) + 1)  # one more use of the name
         start = self.size()
         self.memory.put(reference + 0x1C, names[0])
-        expect = "Level_Hub" if level == HUB else level
+        expect = "Level_Hub" if level == HUB else re.match(r"Level_\d+|.*", level).group()  # some have another name in the scripts
         if self.where().startswith(expect):  # the log names a level only when it changes
             end = time.time() + seconds
             time.sleep(2)
