@@ -8,7 +8,7 @@ import re
 import time
 
 from harness import Program
-from play import Play
+from play import HUB, Play
 
 TESTS: list = []
 
@@ -186,27 +186,108 @@ def collection_achievements(g: Play, server: Program) -> str:
     return "both sent with the last item they count"
 
 
-@test()
-def heroic_challenge(g: Play, server: Program) -> str:
-    """A challenge entered through Cali and won sends its check. Its counter is set to the target, so this
-    says nothing about playing the challenge itself. Last: the jump out of a challenge leaves the game in its
-    challenge mode, and the next chapter then starts without the player."""
-    g.walk((23, 18), (10, 17), near=1.5)
+@test(seconds=200)
+def dragon_engine_opens_shop(g: Play, server: Program) -> str:
+    """The Dragon Engine put on in the ship menu once its item is there opens the way down to Hatterson's
+    shop, which is walked, and a hat bought there sends its check. Other tests may have sent the item before."""
+    server.write("/send CycleTest Legendary Treasure (Kaos' Castle)")
+    server.write("/send CycleTest Legendary Treasure (Time of the Giants)")
+    server.write("/send CycleTest Gold (250)")
+    g.received("Gold (250)")
+    g.ready()
+    for _ in range(3):  # Breakstone and Eon speak first
+        g.warp(98, 328, -126.2)
+        for _ in range(8):
+            g.tap("a", 0.7)
+    g.warp(98, 328, -126.2)
+    g.tap("y", 3)
+    for button in ("right", "down", "down"):
+        g.tap(button, 0.8)
+    g.shot("ship-menu")
+    g.tap("a", 1.5)
+    g.tap("b", 2)
+    expect(g.get("Dragon_Engine") == 1, "the Dragon Engine isn't on the ship")
+    log = g.since(0)
+    expect("told ship part 1 is" in log and "told ship part 8 is" in log, "not the parts of these two chapters")
+    g.tap("right", 0.6)  # "Want to fly around the ship?" No
+    g.tap("a", 1.5)
+    g.jump(HUB)
+    g.ready()
+    g.warp(15.5, -12.6, 21.4)
+    for place in ((20, 21.4), (20.2, 28.5), (15, 28.6)):
+        g.step_to(*place)
+    at = g.here()
+    expect(at[1] > 300, f"not in Hatterson's shop but at {at}")
+    keeper = g.actors("^Hatterson$")[0].now
     start = g.size()
-    for n in range(18):
+    for _ in range(2):  # he greets newcomers at length
+        g.warp(keeper[0] + 1.5, keeper[1], keeper[2] + 1.5)
+        g.tap("y", 1.5)
+        for _ in range(14):
+            g.tap("a", 1.2)
+            g.tap("left", 0.4)  # from No to Yes, once he asks
+            if "Hatterson's Shop" in g.since(start):
+                g.tap("b", 1.5)
+                return "walked in with the Dragon Engine on, and a hat bought there sent its check"
+    g.shot("hatterson")
+    raise AssertionError("no hat was bought")
+
+
+@test(seconds=200)
+def chests_and_hat_box(g: Play, server: Program) -> str:
+    """The four chests and a hat box of Lost City of Arkus are opened and send their checks; all are gone when
+    the chapter is loaded again. The Skylander is put beside each: nothing is said about the way to them."""
+    def boxes() -> list:
+        return [a for a in g.actors(r"^(Chest\(\d\)|HatBox_Pickup_water)$") if any(a.start)]
+    start = g.size()
+    g.jump("Level_207")
+    g.ready()
+    there = boxes()
+    expect(len(there) == 5, f"{[a.name for a in there]}")
+    unopened = [a.name for a in there if not g.open_box(a)]
+    log = g.since(start)
+    sent = [name for name in ("Chest 1", "Chest 2", "Chest 3", "Chest 4", "Hat 1")
+            if f'check "Lost City of Arkus: {name}"' in log]
+    expect(len(sent) == 5, f"only {sent} sent, {unopened} not there")
+    for _ in range(3):
+        g.tap("a", 1)
+    g.jump("Level_207")
+    g.ready()
+    again = [a.name for a in boxes() if g.open_box(a)]
+    expect(not again, f"{again} still there on the replay")
+    return "4 chests and a hat box opened, 5 checks, none of them there on the replay"
+
+
+@test(seconds=200)
+def heroic_challenge(g: Play, server: Program) -> str:
+    """A challenge entered through Cali is won by breaking its six paintings, and sends its check. The
+    Skylander is put before each painting; enemies can't hurt it."""
+    g.do("set cheat_no_health_loss true")
+    g.ready()
+    start = g.size()
+    g.warp(-10.3, -12.6, 16.9)
+    for n in range(24):
         if n % 6 == 0:
-            if n:
-                g.push(-1, 0)  # not near enough to Cali yet; does nothing while she talks
             g.tap("y", 1.5)
         g.tap("a", 1.5)
         if "Where: Challenge" in g.since(start):
             break
     g.wait(r"Where: Challenge_Level_003", 30, start)
+    time.sleep(3)
     for _ in range(10):  # its introduction
         g.tap("a", 0.8)
+    g.ready()
     line = len(server.lines)
-    start = g.size()
-    g.put("Chompies killed", 6)
-    g.wait(r"Heroic Challenge: .* won", 20, start)
+    paintings = [a.start for a in g.actors("^Frame_E") if a.start[0] > 0]
+    expect(len(paintings) == 6, f"{len(paintings)} paintings")
+    for x, y, z in paintings:
+        broken = g.get("Chompies killed")  # the game's own counter for every challenge
+        for dx, dz in ((0, 1.2), (0, 3), (-3, 0), (3, 0), (0, -3), (0, 2)):
+            if g.warp(x + dx, y, z + dz)[1] > y - 7:
+                g.hit(x, z, 4)
+            if g.get("Chompies killed") != broken or "Heroic Challenge: " in g.since(start):
+                break
+    g.wait(r"Heroic Challenge: .* won", 10, start)
     server.wait_line(r"Heroic Challenge: Where Art Thou, Paintings\?", 10, line)
+    g.do("set cheat_no_health_loss false")
     return "Where Art Thou, Paintings? won, and the server has its check"

@@ -166,6 +166,59 @@ class Play(Game):
             self._player = self.player()
         return self.memory.floats(self._player + 60, 3)
 
+    def ready(self, seconds: float = 60) -> None:
+        """Skips what is said at a chapter's start, until the stick moves the Skylander."""
+        end, i = time.time() + seconds, 0
+        while time.time() < end:
+            try:
+                before = self.here()
+                self.push(math.cos(i * 1.6), math.sin(i * 1.6), 150)
+                i += 1
+                if 0.3 < math.dist(before, self.here()) < 6:
+                    return
+            except RuntimeError:  # no Skylander yet
+                pass
+            self.tap("a", 0.25)
+            self.tap("y", 0.25)
+        raise Timeout("the Skylander can't be moved")
+
+    def step_to(self, x: float, z: float, tries: int = 14, near: float = 1.0) -> tuple[float, float, float]:
+        """Walks straight there, in the numbers of actors(); where it got to."""
+        for _ in range(tries):
+            at = self.here()
+            far = math.hypot(x - at[0], z - at[2])
+            if far < near:
+                break
+            self.push(x - at[0], z - at[2], int(max(120, min(400, far / 7.5 * 1000))))
+            if math.dist(at, self.here()) > 50:  # through a door, into its room
+                time.sleep(1.5)
+                break
+        return self.here()
+
+    def hit(self, x: float, z: float, times: int = 5) -> None:
+        for _ in range(times):
+            at = self.here()
+            self.push(x - at[0], z - at[2], 80)
+            self.tap("a", 0.25)
+
+    def mash(self, times: int = 28, button: str = "y") -> None:
+        """Fast enough for the chests and hat boxes: the presses go in one batch."""
+        self.do("\n".join([f"hold {button} 50\nwait 0.1"] * times))
+        time.sleep(times * 0.1 + 0.4)
+
+    def open_box(self, thing: Actor) -> bool:
+        """A chest or hat box, by its place in the level; False if it isn't there."""
+        x, y, z = thing.start
+        self.warp(x + 2.5, y + 0.5, z)
+        self.push(-1, 0, 150)
+        time.sleep(0.5)
+        if self.memory.word(thing.at + 28) != 8:  # 8: up and about
+            return False
+        self.mash()
+        time.sleep(2)
+        self.tap("a", 1.5)
+        return True
+
     _player: int | None = None
 
     def warp(self, x: float, y: float, z: float) -> tuple[float, float, float]:
