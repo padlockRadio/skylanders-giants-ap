@@ -263,6 +263,62 @@ def chests_and_hat_box(g: Play, server: Program) -> str:
     return "4 chests and a hat box opened, 5 checks, none of them there on the replay"
 
 
+@test(needs_test_build=True, seconds=280)
+def empire_of_ice(g: Play, server: Program) -> str:
+    """The whole level in its story's order: Haldor is freed, the four groups of catapult parts are brought,
+    the catapult is built and breaks the wall, and the level's completion check is sent. The Skylander is put
+    from place to place and wins every fight, the wall's too, in one hit."""
+    def talk(times: int) -> None:
+        for _ in range(times):
+            g.tap("a", 0.9)
+
+    def fetch(x: float, y: float, z: float, count: int) -> None:
+        g.warp(x + 2.5, y + 0.6, z + 2.5)  # its parts are switched on once the Skylander is in the area
+        time.sleep(1.2)
+        for dx, dz in ((0, 0), (1, 0), (0, 1)):
+            g.warp(x + dx, y + 0.4, z + dz)
+        time.sleep(1.5)
+        expect(g.get("Part_Count") == count, f"{g.get('Part_Count')} groups of parts instead of {count}")
+        talk(8)  # no g.ready(): the parts can lie where there is no room to walk
+
+    start = g.size()
+    g.do("set cheat_no_health_loss true")
+    g.jump("Level_003_IceExp_Load")
+    g.ready()
+    g.dev("onehit on")
+    for _ in range(4):  # the Cyclopses that hold Haldor
+        for place in ((3, 0.6, 132), (-8, 0.6, 142)):
+            g.warp(*place)
+            g.beat_all(6)
+        if any(g.memory.word(a.at + 28) == 8 for a in g.actors(r"^Haldor_C$")):
+            break
+    g.warp(-17, 0.6, 68)
+    time.sleep(1)
+    fetch(-15.7, 0, 63.2, 1)
+    g.ready(30)
+    fetch(-35, -6.9, 65, 2)
+    g.warp(-236, -22.5, 107)
+    time.sleep(1.5)
+    fetch(-239.5, -23.4, 104.5, 3)
+    g.warp(-17, 0.6, 40)  # Haldor asks for the last one at the catapult
+    time.sleep(2)
+    talk(6)
+    g.ready(30)
+    fetch(-43, 5, -23, 4)
+    g.warp(-17, 0.6, 40)
+    g.ready(30)
+    g.step_to(-14, 37, 4)
+    done = 'check "Empire of Ice: Complete"'
+    for _ in range(40):  # past the scene, then the catapult: held down it is drawn, let go it shoots
+        if done in g.since(start):
+            break
+        g.do("tap a\nwait 0.5\nhold a 1200")
+        time.sleep(3)
+    g.dev("onehit off")
+    expect(done in g.since(start), "the wall didn't fall")
+    return "Haldor freed, the catapult built, the wall down, and the level's completion check sent"
+
+
 @test(seconds=200)
 def heroic_challenge(g: Play, server: Program) -> str:
     """A challenge entered through Cali is won by breaking its six paintings, and sends its check. The
