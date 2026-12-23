@@ -155,14 +155,14 @@ class Play(Game):
         """The Skylander on the portal: of its things in memory, the one the game shows and moves."""
         for actor in self.actors(r"^\d{3}_\w+$"):
             seven, eight = struct.unpack(">2I", self.memory.read(actor.at + 28, 8))
-            if (seven, eight) == (8, 100) and self.memory.word(actor.at + 116):
+            if seven == 8 and eight and self.memory.word(actor.at + 116):
                 return actor.at
         raise RuntimeError("no Skylander found in the level")
 
     def here(self) -> tuple[float, float, float]:
         """The Skylander's place, in the same numbers as actors()."""
         if self._player is None or self.memory.word(self._player) != ACTOR or \
-                self.memory.read(self._player + 28, 8) != b"\0\0\0\x08\0\0\0\x64":
+                self.memory.word(self._player + 28) != 8:
             self._player = self.player()
         return self.memory.floats(self._player + 60, 3)
 
