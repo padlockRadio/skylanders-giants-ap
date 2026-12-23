@@ -7,6 +7,7 @@ of [GiantsRecomp](https://github.com/padlockRadio/GiantsRecomp), the native Wind
 
 - `skylanders_giants/`: the world (copy or symlink into Archipelago's `worlds/`, or zip as `.apworld`)
 - `mod/`: `archipelago.dll`, the game side: a code mod GiantsRecomp loads from its `mods` folder ([mod/README.md](mod/README.md))
+- [Setup guide](skylanders_giants/docs/setup_en.md), [about the game](<skylanders_giants/docs/en_Skylanders Giants.md>), [changelog](CHANGELOG.md) and [example YAML](examples)
 - `tools/gen_figures.py`: builds `data/figures.json` from skylanders-portal's figure catalog
 - `tools/fuzz.py`: generates many seeds with random options (solo or multiworld) and reports what fails
 - `tools/disc/`: read-only scans of your own disc that produced the check counts

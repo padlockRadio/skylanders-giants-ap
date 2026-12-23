@@ -1,0 +1,45 @@
+# Example options for Skylanders Giants 0.0.29. Every option is here at its default.
+# Change "name", then the options you like, and put the file into Archipelago's Players folder.
+# What each option does: the Setup Guide (skylanders_giants/docs/setup_en.md).
+
+name: Player{number}  # your slot name, 16 characters at most
+description: Skylanders Giants 0.0.29, default options
+game: Skylanders Giants
+requires:
+  version: 0.6.8
+  game:
+    Skylanders Giants: 0.0.29
+
+Skylanders Giants:
+  progression_balancing: normal
+  accessibility: full
+
+  # Goal
+  goal: kaos                      # kaos, legendary_treasures
+  legendary_treasures_needed: 12  # 1-16, for the Legendary Treasures goal
+  skylanders_for_kaos: 12         # 3-24, how many Skylanders the logic wants for Chapter 16
+
+  # Figures
+  figure_pool: all_compatible     # all_compatible, giants_releases (a shorter seed without the adventure packs)
+  variants: false                 # true: LightCore, Legendary and other variants are items of their own
+  starting_giant: random          # bouncer, crusher, eye_brawl, hot_head, ninjini, swarm, thumpback, tree_rex
+  starting_skylander_1: any       # or an exact name, such as Pop Fizz or Spyro (Series 2)
+  starting_skylander_2: any
+
+  # Progression
+  level_cap: false                # true: level 5 at most, 2 more for each Level Cap Increase
+  hat_cap: true                   # only hats you received can be worn
+  upgrade_cap: true               # upgrades a figure already owns are off until received
+  team_size: 0                    # 0-6 different Skylanders per level for each player, 0 for no limit
+  gold_xp_boosts: 0               # 0-100, percent of the filler that is Gold and XP Boosts
+
+  # Sanities: more checks
+  chestsanity: false              # every treasure chest
+  heroicsanity: false             # 45 Heroic Challenges
+  stonesanity: false              # 24 Skystones opponents
+  achievementsanity: false        # the game's 45 achievements
+  upgradesanity: false            # every upgrade a character first owns (a much longer seed)
+  upgrade_progression: progressive_characters  # or progressive_upgrades; only used with upgradesanity
+
+  # Death Link
+  death_link_send: 'off'          # 'off', figure_death, game_over (keep the quotes around 'off')
