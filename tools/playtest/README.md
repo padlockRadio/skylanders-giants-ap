@@ -33,4 +33,5 @@ off, a normal DLL has none of the code, and a test DLL refuses every command unl
 Never put a test DLL into a released APWorld.
 
 ## Still by hand
-Skystones matches, opening a hat box and seeing it, padlock looks, whole chapters, bosses, how anything feels.
+The numbered story chapters from start to finish, Skystones matches (two were won once by hand-steered scripts), the other
+Heroic Challenges, how anything looks or feels. `empire_of_ice` plays a whole level in story order, but with one-hit wins.
