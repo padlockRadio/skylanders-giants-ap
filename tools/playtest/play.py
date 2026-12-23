@@ -211,17 +211,22 @@ class Play(Game):
         time.sleep(times * 0.1 + 0.4)
 
     def open_box(self, thing: Actor) -> bool:
-        """A chest or hat box, by its place in the level; False if it isn't there."""
+        """A chest or hat box, by its place in the level; False if it isn't there. From another side if it
+        sends no check: a first try can miss it."""
         x, y, z = thing.start
-        self.warp(x + 2.5, y + 0.5, z)
-        self.push(-1, 0, 150)
-        time.sleep(0.5)
-        if self.memory.word(thing.at + 28) != 8:  # 8: up and about
-            return False
-        self.mash()
-        time.sleep(2)
-        self.tap("a", 1.5)
-        return True
+        for dx, dz in ((2.5, 0), (0, 2.5), (-2.5, 0)):
+            self.warp(x + dx, y + 0.5, z + dz)
+            self.push(-dx, -dz, 150)
+            time.sleep(0.5)
+            if self.memory.word(thing.at + 28) != 8:  # 8: up and about
+                return dx != 2.5
+            start = self.size()
+            self.mash()
+            time.sleep(2)
+            self.tap("a", 1.5)
+            if 'Archipelago: check "' in self.since(start):
+                return True
+        raise RuntimeError(f"{thing.name} didn't open")
 
     _player: int | None = None
 
