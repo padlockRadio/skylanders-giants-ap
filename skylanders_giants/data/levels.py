@@ -217,7 +217,7 @@ PICKUP_NEEDS: dict[str, dict[str, tuple[tuple[str, ...], ...]]] = {
         "luck_o_tron": (NONE,),
     },
     "Rumbletown": {
-        "hat": (("Undead", "Giant"), ("Life",)),  # Pilgrim (Stink Breeze Point; kept), Carrot (first Life gate)
+        "hat": (("Undead", "Giant"), ("Life", "Giant")),  # Pilgrim (Stink Breeze Point), Carrot (first Life gate): both behind a stone wall
         # Cavern of Echoing Nibbles, Weed Whisper Home, Loglifter's Secret Place, Lost Well
         "chest": (NONE, ("Life",), ("Giant",), ("Giant",)),
         "soul_gem": (NONE,),  # Sour Sink Lodge, off Bridge Belly Dumps
@@ -258,7 +258,7 @@ PICKUP_NEEDS: dict[str, dict[str, tuple[tuple[str, ...], ...]]] = {
         "chest": (NONE, NONE, ("Giant",), ("Giant",)),
         "soul_gem": (("Giant",),),
         "legendary_treasure": (("Giant",),),
-        "story_scroll": (("Earth",),),  # kept: past Planer Plateau, at the Mud Flats' height
+        "story_scroll": (NONE,),  # Planer Plateau, by the road past the Mud Flats' gate (walked in the test game, 2026-12-22)
         "winged_sapphire": (NONE,),
         "luck_o_tron": (("Giant",),),
     },
@@ -322,7 +322,7 @@ PICKUP_NEEDS: dict[str, dict[str, tuple[tuple[str, ...], ...]]] = {
         "chest": (("Fire",), ("Giant",), ("Giant",), ("Magic",)),
         "soul_gem": (("Giant",),),
         "legendary_treasure": (("Giant",),),
-        "story_scroll": (("Water",),),  # kept: Azure Slide, entered beside the Water gate
+        "story_scroll": (("Giant",),),  # Azure Slide: its teleporter is behind a stone wall below the arena, not past the Water gate
         "winged_sapphire": (("Fire",),),
         "luck_o_tron": (NONE,),
     },
@@ -335,7 +335,7 @@ PICKUP_NEEDS: dict[str, dict[str, tuple[tuple[str, ...], ...]]] = {
         "winged_sapphire": (NONE,),
         "luck_o_tron": (("Giant",),),
     },
-    # The adventure packs. Darklight Crypt's one gate has no element icon; its unlock sound is the Fire gate's.
+    # The adventure packs. Darklight Crypt's one gate has no element icon in the data; the game asks for Fire there.
     "Darklight Crypt": {
         "hat": (("Fire",), NONE),  # The Dark Labyrinth, Hidden Nook
         "chest": (("Fire",),),  # The Dark Labyrinth
@@ -352,7 +352,7 @@ PICKUP_NEEDS: dict[str, dict[str, tuple[tuple[str, ...], ...]]] = {
         "story_scroll": (("Giant",),),
     },
     "Dragon's Peak": {
-        "hat": (("Air",), ("Giant",)),  # Winged Hat (kept: the Obstacle Course, by the gate's teleporter), Royal Crown
+        "hat": (("Air",), ("Giant",)),  # Winged Hat (Obstacle Course, by the teleporter behind the gate), Royal Crown
         "chest": (("Giant",), ("Giant",), ("Giant",), ("Giant",)),
         "story_scroll": (("Giant",),),
     },
@@ -361,7 +361,7 @@ PICKUP_NEEDS: dict[str, dict[str, tuple[tuple[str, ...], ...]]] = {
 # What the Skystones opponents need, each in SKYSTONES' order, as PICKUP_NEEDS (0.0.26). A chapter not
 # listed: all its opponents stand outside its gates.
 SKYSTONES_NEEDS: dict[str, tuple[tuple[str, ...], ...]] = {
-    "Rumbletown": (("Life",), ("Undead",)),  # Quigley (kept: his tower is by the Life gate), Spooooky (kept)
+    "Rumbletown": (("Life",), ("Undead",)),  # Quigley (Quigley's Grotto, past the Life gate), Spooooky (Stink Breeze Point)
     "Glacier Gully": (("Fire",),),  # Smoltergeist, in Burnt Depths
     "Troll Home Security": (("Water",), NONE),  # Gurglefin, in Secret Cave
 }
