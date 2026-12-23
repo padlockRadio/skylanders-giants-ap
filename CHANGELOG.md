@@ -25,8 +25,8 @@ Upgrades; with Upgradesanity also Wow Pows and the Soul Gems of characters from 
 ## 0.0.29 (2026-12-22)
 
 - Logic: the Story Scrolls of Wilikin Village and Lost City of Arkus aren't behind an elemental gate, and
-  Rumbletown's Carrot Hat needs a Giant as well as Life. All 35 elemental gates were read from the levels, and
-  nearly all were also seen in the game.
+  Rumbletown's Carrot Hat needs a Giant as well as Life. All 35 elemental gates were read from the levels and
+  seen in the game.
 
 ## 0.0.28 (2026-12-22)
 
