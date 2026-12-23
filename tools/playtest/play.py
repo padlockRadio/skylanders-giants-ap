@@ -205,6 +205,27 @@ class Play(Game):
             self.push(x - at[0], z - at[2], 80)
             self.tap("a", 0.25)
 
+    def beat_all(self, seconds: float, near: float = 28) -> None:
+        """Walks up to every creature that is up and about nearby and hits it, until none is left. Meant for
+        the test build's one-hit wins."""
+        end, quiet = time.time() + seconds, 0
+        while time.time() < end and quiet < 3:
+            me = self.here()
+            foes = [a for a in self.actors(r"^(?!\d{3}_)(?!.*(Haldor|Slave|Chest|Loot|barrel|Destruct|Collider|Flynn))")
+                    if any(a.now) and a.at != self._player and math.dist(a.now, me) < near
+                    and self.memory.word(a.at + 28) == 8 and self.memory.word(a.at + 116) > 0xB0000000]
+            quiet = 0 if foes else quiet + 1
+            if not foes:
+                time.sleep(1)
+            for foe in foes[:4]:
+                for _ in range(6):
+                    if self.memory.word(foe.at + 28) != 8 or not self.memory.word(foe.at + 116):
+                        break
+                    x, y, z = self.memory.floats(foe.at + 60, 3)
+                    if math.dist((x, y, z), self.here()) > 2.5:
+                        self.warp(x - 1.2, y + 0.3, z)
+                    self.hit(x, z, 1)
+
     def mash(self, times: int = 28, button: str = "y") -> None:
         """Fast enough for the chests and hat boxes: the presses go in one batch."""
         self.do("\n".join([f"hold {button} 50\nwait 0.1"] * times))
