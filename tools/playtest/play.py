@@ -166,6 +166,10 @@ class Play(Game):
             self._player = self.player()
         return self.memory.floats(self._player + 60, 3)
 
+    def place_of(self, name: str) -> tuple[float, float, float]:
+        """Where the level has the thing of that exact name now."""
+        return next(a for a in self.actors(f"^{re.escape(name)}$") if any(a.start)).now
+
     def ready(self, seconds: float = 60) -> None:
         """Skips what is said at a chapter's start, until the stick moves the Skylander."""
         end, i = time.time() + seconds, 0
@@ -375,20 +379,11 @@ class Play(Game):
     # --- the ship
 
     def to_flynn(self) -> None:
-        """From where the ship's first deck starts, up the left stairs and over the upper deck to the wheel."""
-        for tries in range(4):  # the foot of the stairs is easily passed on the wrong side
-            try:
-                self.walk((20, 22), (15, 22.5))
-                self.walk((15, 27.3))
-                break
-            except Timeout:
-                if tries == 3:
-                    raise
-        for _ in range(14):  # up the stairs: the rails do the rest
-            self.push(-0.4, 1)
-            if self.position()[1] > 4.6:
-                break
-        self.walk((10, 32.5), (8.5, 36))
+        """Beside Flynn, who stands at the wheel on the upper deck."""
+        self.ready()
+        x, y, z = self.place_of("Flynn")
+        self.warp(x - 0.5, y + 0.4, z - 3)
+        time.sleep(0.5)
 
     def ask_flynn(self) -> str:
         """Talks to Flynn and says yes; the mod's answer from the log."""
@@ -429,15 +424,16 @@ class Play(Game):
         time.sleep(ms / 1000 + 0.15)
 
     def enter_shop(self) -> None:
-        """From where the ship's first deck starts to Persephone's room, behind the left stairs."""
-        self.walk((20, 22), (13, 22), (9, 26))
-        for _ in range(5):  # crates stand on both sides of the door, and the camera only roughly tells where one is
-            self.walk((4, 28), near=1.5)
-            for degrees in (100, 100, 130, 130, 150, 170, 150, 170):
-                self.push(math.cos(math.radians(degrees)), math.sin(math.radians(degrees)), 400)
-                if self.position()[1] > 100:  # her room is far above the deck
-                    time.sleep(2)
-                    return
+        """Through the door to Persephone's room, behind the left stairs, and up to her."""
+        self.ready()
+        x, y, z = self.place_of("Door_Persephone's_Room")
+        for _ in range(3):
+            self.warp(x, y + 0.4, z - 3)
+            if self.step_to(x, z + 3)[1] > 100:  # her room is far above the deck
+                x, y, z = self.place_of("Player_Persephone_WP")
+                self.warp(x, y + 0.4, z)
+                time.sleep(0.5)
+                return
         raise Timeout("didn't get into Persephone's room")
 
     def open_shop(self) -> str:
@@ -455,11 +451,10 @@ class Play(Game):
     def leave_shop(self) -> None:
         for _ in range(3):
             self.tap("b", 1.2)
-        for _ in range(12):
-            if self.position()[1] < 100:
+        self.ready()
+        for _ in range(3):
+            x, _, z = self.here()
+            if self.step_to(x, z - 30)[1] < 100:
                 time.sleep(1)
                 return
-            self.do("stick 0 -1 500")
-            time.sleep(0.6)
         raise Timeout("didn't get out of Persephone's room")
-
